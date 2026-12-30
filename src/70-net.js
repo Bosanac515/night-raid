@@ -1,0 +1,138 @@
+// ===== Online co-op: browsers connect straight to the host. PeerJS only introduces them. =====
+const net = { role: 'solo', phase: 'menu', id: 'p0', code: '', peer: null, conns: new Map(), host: null, roster: [], calls: new Map() };
+const PEER_OPTS = Q.get('peer') ? { host: Q.get('peer').split(':')[0], port: +Q.get('peer').split(':')[1], path: '/', config: { iceServers: [] } } : {};
+const PEER_JS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
+const roomId = (c) => 'night-raid-v4-' + c;
+// ===== Our own room server, used when the game is opened from it. It speaks the same few words as PeerJS, so the rest of the game cannot tell them apart =====
+let ownServer = false; if (/^http/.test(location.protocol) && !IN_ARTIFACT) fetch('hello', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { ownServer = j?.night === 1; if (ownServer) document.body.classList.add('own'); }).catch(() => {});
+const ICE = { iceServers: Q.has('noice') ? [] : [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] };
+class Ears { constructor() { this.h = {}; } on(k, f) { (this.h[k] ||= []).push(f); return this; } emit(k, ...a) { for (const f of this.h[k] || []) f(...a); } }
+class RoomLink extends Ears {   // one player as seen by another
+  constructor(p, peer) { super(); this.p = p; this.peer = peer; this.open = true; }
+  send(m) { if (this.open) this.p.line(this.peer, m); }
+  close() { if (!this.open) return; this.open = false; if (this.p.host) this.p.raw(`kick\t${this.peer}`); else this.p.destroy(); this.emit('close'); }
+}
+class RoomCall extends Ears {   // voice goes straight from browser to browser; the room only passes the introductions
+  constructor(p, peer, cid) { super(); this.p = p; this.peer = peer; this.cid = cid; this.wait = []; const c = (this.pc = new RTCPeerConnection(ICE)); c.onicecandidate = (e) => { if (e.candidate) this.sig({ ice: e.candidate.toJSON() }); }; c.ontrack = (e) => this.emit('stream', e.streams[0] || new MediaStream([e.track])); c.onconnectionstatechange = () => { if (['failed', 'closed'].includes(c.connectionState)) this.close(); }; }
+  sig(o) { this.p.line(this.peer, { rtc: { c: this.cid, ...o } }); } feed(s) { for (const t of s.getTracks()) this.pc.addTrack(t, s); }
+  async start(s) { this.feed(s); await this.pc.setLocalDescription(await this.pc.createOffer()); this.sig({ offer: this.pc.localDescription.sdp }); }
+  async answer(s) { this.feed(s); await this.pc.setRemoteDescription({ type: 'offer', sdp: this.offer }); await this.pc.setLocalDescription(await this.pc.createAnswer()); this.sig({ answer: this.pc.localDescription.sdp }); this.flush(); }
+  async hear(o) { try { if (o.answer) { await this.pc.setRemoteDescription({ type: 'answer', sdp: o.answer }); this.flush(); } if (o.ice) { this.wait.push(o.ice); if (this.pc.remoteDescription) this.flush(); } if (o.bye) this.close(true); } catch { /* voice is a bonus */ } }
+  flush() { for (const i of this.wait.splice(0)) this.pc.addIceCandidate(i).catch(() => {}); }
+  close(quiet) { if (this.done) return; this.done = true; if (!quiet) this.sig({ bye: 1 }); this.pc.close(); this.p.voices.delete(this.cid); this.emit('close'); }
+}
+class RoomPeer extends Ears {
+  constructor(code, host) {
+    super(); Object.assign(this, { host, links: new Map(), voices: new Map(), q: [], destroyed: false, disconnected: false, id: null }); const ws = (this.ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/room/${code}${host ? '?as=host' : ''}`));
+    ws.onmessage = (e) => { if (typeof e.data !== 'string' || e.data === 'pong') return; for (const l of e.data.split('\n')) { const t = l.indexOf('\t'); if (t > 0) { let m; try { m = JSON.parse(l.slice(t + 1)); } catch { continue; } this.take(l.slice(0, t), m); } } };
+    ws.onclose = (e) => { clearInterval(this.tick); clearInterval(this.ping); if (this.destroyed) return; this.destroyed = true; const why = { 4004: 'peer-unavailable', 4009: 'unavailable-id', 4029: 'full' }[e.code]; if (!this.id || why) { this.emit('error', { type: why || 'network' }); } for (const c of [...this.links.values()]) { c.open = false; c.emit('close'); } for (const v of [...this.voices.values()]) v.close(true); if (this.host && this.id) this.emit('lost'); };
+    this.tick = setInterval(() => this.push(), 45); this.ping = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 25000);
+  }
+  raw(s) { this.q.push(s); } line(to, m) { this.raw(`${to}\t${JSON.stringify(m)}`); }
+  push() { if (this.q.length && this.ws.readyState === 1) { let s = [], n = 0; for (const l of this.q) { if (n + l.length > 90000 && s.length) { this.ws.send(s.join('\n')); s = []; n = 0; } s.push(l); n += l.length + 1; } this.ws.send(s.join('\n')); this.q.length = 0; } }
+  link(id) { let c = this.links.get(id); if (!c) this.links.set(id, (c = new RoomLink(this, id))); return c; }
+  take(from, m) {
+    if (from === '!') { this.id = m.you; this.emit('open', this.id); return; } if (from === '+') { this.emit('connection', this.link(m)); return; } if (from === '-') { const c = this.links.get(m); this.links.delete(m); for (const v of [...this.voices.values()]) if (v.peer === m) v.close(true); if (c?.open) { c.open = false; c.emit('close'); } return; }
+    if (m.rtc) { const r = m.rtc; let v = this.voices.get(r.c); if (r.offer && !v) { v = new RoomCall(this, from, r.c); v.offer = r.offer; this.voices.set(r.c, v); this.emit('call', v); } else v?.hear(r); return; } this.links.get(from)?.emit('data', m);
+  }
+  connect() { const c = this.link('host'); setTimeout(() => c.emit('open'), 0); return c; }
+  call(pid, s) { const v = new RoomCall(this, pid, this.id + Math.random().toString(36).slice(2, 7)); this.voices.set(v.cid, v); v.start(s).catch(() => v.close()); return v; }
+  destroy() { if (this.destroyed) return; this.push(); this.destroyed = true; clearInterval(this.tick); clearInterval(this.ping); for (const v of [...this.voices.values()]) v.close(true); this.ws.close(1000); } reconnect() {}
+}
+const loadPeer = () => (ownServer || window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = PEER_JS; s.onload = ok; s.onerror = () => no(new Error('Could not load the co-op library. Check your connection.')); document.head.append(s); }));
+function netSend(m) { if (net.host?.open) net.host.send(m); }
+function netCast(m, except) { if (net.peer instanceof RoomPeer) { if (!net.conns.size) return; if ([...net.conns.values()].every((c) => c.ready)) { const x = except && net.conns.get(except); net.peer.line('*' + (x ? x.peer : ''), m); return; } } for (const [id, c] of net.conns) if (id !== except && c.open && c.ready) c.send(m); }
+function netTell(id, m) { const c = net.conns.get(id); if (c?.open) c.send(m); }
+const roomSize = () => ((net.phase === 'game' ? game.vs : prof.play === 'vs') ? 8 : 4), freeSlot = () => Array.from({ length: roomSize() }, (_, i) => i).find((s) => !net.roster.some((r) => r.slot === s));
+const cleanName = (s) => String(s || '').replace(/[^\p{L}\p{N} _.\-!?]/gu, '').trim().slice(0, 14) || 'Rookie';
+const cleanCard = (m) => ({ name: cleanName(m?.name), load: cleanLoad(m?.load), sk: (m?.sk | 0) & 0xfffff });
+const myCard = () => cleanCard({ name: store.get('name', ''), load: curLoad(), sk: prof.sk });
+
+function netReset() {
+  for (const c of net.calls.values()) c.close?.(); net.calls.clear(); voice.dropAll(); const p = net.peer; net.peer = null; net.host = null; net.conns.clear(); if (p && !p.destroyed) p.destroy();
+  Object.assign(net, { role: 'solo', phase: 'menu', id: 'p0', code: '', roster: [] });
+}
+async function hostGame() {
+  await loadPeer(); netReset(); net.role = 'host'; net.phase = 'lobby'; net.id = 'p0'; const abc = 'BCDFGHJKLMNPQRSTVWXZ'; let code; for (let i = 0; ; i++) { code = Array.from({ length: 4 }, () => abc[(Math.random() * abc.length) | 0]).join(''); try { await openPeer(roomId(code)); break; } catch (e) { if (i > 3 || !/taken/.test(e.message)) throw e; } }
+  net.code = code; net.roster = [{ id: 'p0', slot: 0, pid: net.peer.id, ...myCard() }];
+  net.peer.on('connection', (c) => {
+    let id = null; c.seen = performance.now();
+    c.on('data', (m) => {
+      if (!m || typeof m !== 'object') return; c.seen = performance.now(); if (m.t === 'hb') return;
+      if (m.t === 'hello' && !id) {
+        if (m.v !== VERSION) { c.send({ t: 'no', s: 'You and the host have different versions. Both refresh the page.' }); return; }
+        if (net.phase === 'game') { const b = net.roster.find((r) => r.bot); if (freeSlot() === undefined && b) { net.roster = net.roster.filter((r) => r !== b); cast({ t: 'part', i: b.id }); } }
+        const slot = freeSlot(); if (slot === undefined || game.phase === 'leave') { c.send({ t: 'no', s: 'That squad is full.' }); return; }
+        id = 'p' + Math.random().toString(36).slice(2, 7); const r = { id, slot, pid: c.peer, ...cleanCard(m) }; net.conns.set(id, c);
+        if (net.phase === 'game') { if (game.vs && MODES[game.vs.mode].teams) { const n = [0, 0]; for (const q of players.values()) n[q.team]++; r.team = n[0] <= n[1] ? 0 : 1; } cast({ t: 'join', r }); net.roster.push(r); c.ready = true; c.send({ t: 'welcome', id, roster: net.roster, dn: [game.diff, game.plan], vs: game.vs ? vsState() : 0, game: { f: fences.map((f, i) => (f.alive ? -1 : i)).filter((i) => i >= 0), d: game.huts, b: game.bar, tow: game.tow, T: game.T, c: sirens.map((s) => (s.cut ? 1 : 0)), pw: game.power, ph: game.phase, base: baseState(), sh: [...players.values()].filter((p) => p.sh > 0).map((p) => [p.id, Math.round(p.sh)]), out: [...players.values()].filter((p) => p.out).map((p) => [p.id, p.goneBy]), bx: guards.map((g) => g.boxed ?? -1), u: guards.map((g) => (g.bare ? 1 : 0)), dr: [...players.values()].filter((p) => p.dis).map((p) => [p.id, p.dis]) } }); }
+        else { net.roster.push(r); c.ready = true; c.send({ t: 'welcome', id, roster: net.roster }); pushRoster(); sfx('chat'); }
+      } else if (id) { if (m.t === 'card') { const r = net.roster.find((q) => q.id === id); if (r && net.phase === 'lobby') { Object.assign(r, cleanCard(m)); pushRoster(); } } else if (game.on) { try { hostHandle(id, m); } catch { /* ignore a malformed message */ } } }
+    });
+    const gone = () => { if (!id) return; net.conns.delete(id); net.roster = net.roster.filter((r) => r.id !== id); voice.drop(id); if (game.on) cast({ t: 'part', i: id }); if (net.phase !== 'game') pushRoster(); id = null; }; c.gone = gone; c.on('close', gone); c.on('error', gone);
+  });
+  onLobby();
+}
+function pushRoster() { netCast({ t: 'roster', r: net.roster, dn: [prof.diff, cleanPlan(prof.plan)], v: prof.play === 'vs' ? cleanVs(prof.vs) : 0 }); onLobby(); }
+function openPeer(id) {
+  return new Promise((ok, no) => {
+    const p = ownServer ? new RoomPeer(net.code || id.slice(-4), !!id) : id ? new window.Peer(id, PEER_OPTS) : new window.Peer(PEER_OPTS); net.peer = p; p.on('lost', () => { if (net.peer === p) quitToMenu('Lost the connection to the game server.'); }); const to = setTimeout(() => no(new Error('The matchmaking server is not answering. Try again in a minute.')), 12000);
+    p.on('open', () => { clearTimeout(to); ok(p); }); p.on('call', (call) => { call.answer(voice.out()); voice.attach(call); });
+    p.on('error', (e) => { clearTimeout(to); const s = e.type === 'peer-unavailable' ? 'No squad with that code. Check it with the host.' : e.type === 'unavailable-id' ? 'That code is taken.' : e.type === 'full' ? 'That squad is full.' : e.type === 'browser-incompatible' ? 'This browser cannot do online co-op. Try Chrome or Edge.' : 'Connection problem: ' + (e.type || e.message); no(new Error(s)); net.fail?.(s); });
+    p.on('disconnected', () => { if (net.peer === p && !p.destroyed) setTimeout(() => { if (net.peer === p && p.disconnected && !p.destroyed) p.reconnect(); }, 1500); });
+  });
+}
+async function joinGame(code) {
+  code = String(code).toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 4) throw new Error('Codes are four letters.');
+  await loadPeer(); netReset(); net.role = 'client'; net.code = code; await openPeer();
+  await new Promise((ok, no) => {
+    net.fail = (s) => no(new Error(s)); const to = setTimeout(() => no(new Error('Could not reach the host. Their network may be blocking it.')), 15000), c = net.peer.connect(roomId(code), { reliable: true, serialization: 'json' }); net.host = c;
+    c.on('open', () => c.send({ t: 'hello', v: VERSION, ...myCard() }));
+    c.on('data', (m) => {
+      net.seen = performance.now(); if (m.t === 'hb') return;
+      if (m.t === 'welcome') { clearTimeout(to); net.fail = null; net.id = m.id; net.roster = m.roster; ok(); if (m.game) { onEvent({ t: 'start', r: m.roster, d: m.dn[0], n: m.dn[1], v: m.vs ? m.vs.v : undefined }); if (m.vs) { vsCatchUp(m.vs); voice.callAll(); return; } for (const i of m.game.f) { fences[i].alive = false; fences[i].solid.dead = true; fences[i].mesh.visible = false; } m.game.d.forEach((o, i) => { if (o) { doors[i].open = true; doors[i].solid.dead = true; doors[i].mesh.visible = false; } }); if (m.game.b) onEvent({ t: 'barracks' }); game.T = m.game.T; m.game.c.forEach((c, i) => (sirens[i].cut = !!c)); if (!m.game.pw) { game.power = 0; setPower(false); } if (m.game.ph !== 'brief') { game.phase = m.game.ph; hudGo(); } baseCatchUp(m.game.base); for (const [i, v] of m.game.sh || []) { const p = players.get(i); if (p) p.sh = v; } for (const [i, e] of m.game.out || []) { const p = players.get(i); if (p) { p.out = true; p.goneBy = e; } } mapV++; m.game.bx.forEach((b, i) => { if (b >= 0 && guards[i]) guards[i].boxed = b; }); m.game.u.forEach((b, i) => { if (b && guards[i]) { guards[i].bare = true; guards[i].char.setOutfit('undies'); guards[i].char.hatM.visible = false; } }); for (const [i, d] of m.game.dr) { const p = players.get(i); if (p) { p.dis = d; p.char.setOutfit(d === 2 ? 'officer' : 'grunt'); } } buildNav(); } else { net.phase = 'lobby'; onLobby(); } voice.callAll(); }
+      else if (m.t === 'no') { clearTimeout(to); no(new Error(m.s)); }
+      else if (m.t === 'roster') { net.roster = m.r; net.dn = m.dn; net.v = m.v; if (net.phase !== 'game') onLobby(); }
+      else if (m.t === 'lobby') { net.phase = 'lobby'; net.roster = m.r; onLobby(); }
+      else if (m.t === 's') applySnap(m); else onEvent(m);
+    });
+    c.on('close', () => { if (net.host === c) { quitToMenu('The host left, so the squad is closed.'); } });
+  });
+}
+// heartbeat, so a closed laptop or crashed tab is noticed within seconds
+setInterval(() => {
+  const now = performance.now(); if (now - (net.beat || now) > 6000) { for (const c of net.conns.values()) c.seen = now; net.seen = now; } net.beat = now;
+  if (net.role === 'host') { netCast({ t: 'hb' }); for (const c of [...net.conns.values()]) if (now - c.seen > 9000) { c.gone(); c.close(); } }
+  else if (net.role === 'client' && net.phase !== 'menu') { netSend({ t: 'hb' }); if (now - net.seen > 10000) quitToMenu('Lost the connection to the host.'); }
+}, 2000);
+let netT = 0;
+function netStep(dt) {
+  if (net.role === 'solo' || !game.on || !me) return; netT -= dt; if (netT > 0) return; netT = isHost() ? 0.075 : ownServer ? 0.075 : 0.06;
+  if (isHost()) netCast(snapshot()); else netSend({ t: 'me', p: [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r2(me.yaw), r2(me.pitch)], f: (me.crouch ? 1 : 0) | (me.sprint ? 2 : 0) | (me.air ? 4 : 0) | (me.ads ? 8 : 0) | (me.rag ? 16 : 0) | (me.climb ? 64 : 0) | (me.slide ? 256 : 0) | (me.dive ? 512 : 0) | (me.shUp ? 1024 : 0) | (me.radio ? 2048 : 0), v: r2(voice.level), w: WPS.indexOf(me.wp), a: Math.max(0, PACT.indexOf(me.act || (L.mant ? 'vault' : ''))), r: r2(me.rel || 0) });
+}
+
+// ===== Proximity voice: you hear friends from where they stand, and so do the guards =====
+const voice = {
+  level: 0, on: false, held: false, dest: null, an: null, buf: null, peers: new Map(),
+  out() { audioOn(); if (!this.dest) { this.dest = AC.createMediaStreamDestination(); const g = AC.createGain(); g.gain.value = 0; const o = AC.createOscillator(); o.connect(g); g.connect(this.dest); o.start(); } return this.dest.stream; },
+  async toggle() {
+    if (this.stream) { this.on = !this.on; this.apply(); micUI(); return; }
+    this.out(); if (!navigator.mediaDevices?.getUserMedia) { toast('No microphone available here. Press B to shout instead.'); return; }
+    try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch { toast('Microphone is off. Press B to shout instead.'); return; }
+    const s = AC.createMediaStreamSource(this.stream); this.gate = AC.createGain(); this.an = AC.createAnalyser(); this.an.fftSize = 512; this.buf = new Float32Array(512); s.connect(this.gate); this.gate.connect(this.dest); this.gate.connect(this.an); this.on = true; this.apply(); micUI(); toast('Mic on. Guards can hear you too.');
+  },
+  apply() { if (!this.stream) return; const open = this.on || this.held; this.gate.gain.value = open ? 1 : 0; this.stream.getAudioTracks().forEach((t) => (t.enabled = open)); },
+  // the walkie-talkie: hold N and every friend hears you, however far off, out of the radio on their belt
+  talkie() { const v = !!(game.on && !game.vs && !paused && game.phase === 'play' && me && inp.k.has('KeyN')); if (v !== this.held) { this.held = v; if (v && !this.stream && !this.asking) { this.asking = true; this.toggle().finally(() => (this.asking = false)); } this.apply(); sfx('squelch', null, v); } if (me) me.radio = v && !!this.stream; },
+  step(dt) { this.talkie(); if (!this.an || !(this.on || this.held)) { this.level = 0; return; } this.an.getFloatTimeDomainData(this.buf); let s = 0; for (const v of this.buf) s += v * v; const r = clamp(Math.sqrt(s / this.buf.length) * 5.5 - 0.04, 0, 1); this.level = r > this.level ? r : damp(this.level, r, 7, dt); },
+  callAll() { for (const r of net.roster) if (r.id !== net.id && !r.bot && r.pid && !net.calls.has(r.pid)) { const c = net.peer.call(r.pid, this.out()); if (c) this.attach(c); } },
+  attach(call) {
+    net.calls.set(call.peer, call);
+    call.on('stream', (st) => { if (this.peers.has(call.peer)) return; const el = new Audio(); el.muted = true; el.srcObject = st; el.play().catch(() => {}); const src = AC.createMediaStreamSource(st), pan = AC.createPanner(); pan.panningModel = 'equalpower'; pan.distanceModel = 'linear'; pan.refDistance = 3; pan.maxDistance = 30; pan.rolloffFactor = 1; const g = AC.createGain(); g.gain.value = 1.5; src.connect(g); g.connect(pan); pan.connect(master);
+      // the same voice again as radio: thin, crunchy, with a bed of static, and silent until they hold the button
+      const hp = AC.createBiquadFilter(), lp = AC.createBiquadFilter(), sh = AC.createWaveShaper(), rg = AC.createGain(), hs = AC.createBufferSource(), hg = AC.createGain(); hp.type = 'highpass'; hp.frequency.value = 550; lp.type = 'lowpass'; lp.frequency.value = 2600; sh.curve = crunch; rg.gain.value = 0; hs.buffer = noiseBuf; hs.loop = true; hg.gain.value = 0.02; src.connect(hp); hs.connect(hg); hg.connect(hp); hp.connect(lp); lp.connect(sh); sh.connect(rg); rg.connect(master); hs.start(); this.peers.set(call.peer, { el, src, pan, g, rg, hs, on: false }); });
+    call.on('close', () => this.dropPid(call.peer));
+  },
+  place() { for (const [pid, v] of this.peers) { const p = [...players.values()].find((q) => q.pid === pid); const at = p && game.on && game.phase === 'play' ? p.char.pts[H] : camera.position; v.pan.positionX.value = at.x; v.pan.positionY.value = at.y; v.pan.positionZ.value = at.z; const on = !!(p && p !== me && p.radio && game.on && !game.vs); if (on !== v.on) { v.on = on; sfx('squelch', null, on); } v.rg.gain.setTargetAtTime(on ? clamp((camera.position.distanceTo(at) - 3) / 9, 0.12, 1) * 0.7 : 0, AC.currentTime, 0.02); } },
+  dropPid(pid) { const v = this.peers.get(pid); if (v) { v.src.disconnect(); v.pan.disconnect(); v.rg.disconnect(); v.hs.stop(); v.el.srcObject = null; this.peers.delete(pid); } net.calls.delete(pid); },
+  drop(id) { const p = players.get(id); if (p?.pid) this.dropPid(p.pid); }, dropAll() { for (const k of [...this.peers.keys()]) this.dropPid(k); },
+};
