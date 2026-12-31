@@ -26,7 +26,7 @@ function menuCam(walk) {
   const wide = innerWidth > 900, t = menuTm * 0.12, sq = tab === 'squad' && screenNow === 'menu', x = walk ? STAGE.x : 59;
   // pulled well back so the whole squad fits beside the menu card
   camera.position.set(x + Math.sin(t) * 0.5, walk ? 2.1 : 1.5, walk ? (sq ? 16.6 : 15.4) : sq ? 14.4 : 12.9); camera.lookAt(x, walk ? 0.95 : 1.1, walk ? 7.2 : 6); if (camera.fov !== 46) { camera.fov = 46; camera.updateProjectionMatrix(); }
-  const card = screenNow === 'menu' && tab === 'play' ? document.querySelector('#tab-play .card') : screenNow === 'lobby' ? document.querySelector('#lobby>.card') : null, edge = card ? card.getBoundingClientRect().right : 0;
+  const card = screenNow === 'menu' && tab === 'play' ? document.querySelector(document.body.classList.contains('inlobby') ? '#lobby>.card' : '#tab-play .card') : null, edge = card ? card.getBoundingClientRect().right : 0;
   if (sq && wide) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.25, innerWidth, innerHeight); else if (screenNow === 'end' || sq) camera.setViewOffset(innerWidth, innerHeight, 0, 0, innerWidth, innerHeight); else if (wide) camera.setViewOffset(innerWidth, innerHeight, -(edge ? edge / 2 : innerWidth * 0.17), 0, innerWidth, innerHeight); else camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.24, innerWidth, innerHeight); sunAt(x, walk ? 8 : 6); if (walk) renderer.shadowMap.needsUpdate = true;
 }
 // a hidden tab stops drawing, but the host must keep the mission going for everyone else

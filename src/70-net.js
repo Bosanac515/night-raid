@@ -105,7 +105,7 @@ const cleanCard = (m) => ({ name: cleanName(m?.name), load: cleanLoad(m?.load), 
 const myCard = () => cleanCard({ name: store.get('name', ''), load: curLoad(), sk: prof.sk });
 
 function netReset() {
-  for (const c of net.calls.values()) c.close?.(); net.calls.clear(); voice.dropAll(); const p = net.peer; net.peer = null; net.host = null; net.conns.clear(); if (p && !p.destroyed) p.destroy();
+  for (const c of net.calls.values()) c.close?.(); net.calls.clear(); voice.dropAll(); leaveLobbyLook(); const p = net.peer; net.peer = null; net.host = null; net.conns.clear(); if (p && !p.destroyed) p.destroy();
   Object.assign(net, { role: 'solo', phase: 'menu', id: 'p0', code: '', roster: [] });
 }
 async function hostGame() {
@@ -124,11 +124,11 @@ async function hostGame() {
         else { net.roster.push(r); c.ready = true; c.send({ t: 'welcome', id, roster: net.roster }); pushRoster(); sfx('chat'); }
       } else if (id) { if (m.t === 'card') { const r = net.roster.find((q) => q.id === id); if (r && net.phase === 'lobby') { Object.assign(r, cleanCard(m)); pushRoster(); } } else if (game.on) { try { hostHandle(id, m); } catch { /* ignore a malformed message */ } } }
     });
-    const gone = () => { if (!id) return; net.conns.delete(id); net.roster = net.roster.filter((r) => r.id !== id); voice.drop(id); if (game.on) cast({ t: 'part', i: id }); if (net.phase !== 'game') pushRoster(); id = null; }; c.gone = gone; c.on('close', gone); c.on('error', gone);
+    const gone = () => { if (!id || net.conns.get(id) !== c) return; net.conns.delete(id); net.roster = net.roster.filter((r) => r.id !== id); voice.drop(id); if (game.on) cast({ t: 'part', i: id }); if (net.phase !== 'game') pushRoster(); id = null; }; c.gone = gone; c.on('close', gone); c.on('error', gone);
   });
   onLobby();
 }
-function pushRoster() { netCast({ t: 'roster', r: net.roster, dn: [prof.diff, cleanPlan(prof.plan), prof.op], v: prof.play === 'vs' ? cleanVs(prof.vs) : 0 }); onLobby(); }
+function pushRoster() { netCast({ t: 'roster', r: net.roster, dn: [prof.diff, cleanPlan(prof.plan), prof.op, opNow().camp ? 0 : prepSaved(opNow().id)], v: prof.play === 'vs' ? cleanVs(prof.vs) : 0 }); onLobby(); }
 function openPeer(id) {
   return new Promise((ok, no) => {
     const p = ownServer ? new RoomPeer(net.code || id.slice(-4), !!id) : id ? new window.Peer(id, PEER_OPTS) : new window.Peer(PEER_OPTS); net.peer = p; p.on('lost', () => { if (net.peer === p) quitToMenu('Lost the connection to the game server.'); }); p.on('spent', () => { if (net.peer === p) quitToMenu(spentText()); }); const to = setTimeout(() => no(new Error('The matchmaking server is not answering. Try again in a minute.')), 12000);
@@ -148,8 +148,8 @@ async function joinGame(code) {
       if (m.t === 'welcome') { clearTimeout(to); net.fail = null; net.id = m.id; net.roster = m.roster; ok(); if (m.game) { onEvent({ t: 'start', r: m.roster, d: m.dn[0], n: m.dn[1], o: m.dn[2], x: m.dn[3], v: m.vs ? m.vs.v : undefined }); if (m.vs) { vsCatchUp(m.vs); voice.callAll(); return; } for (const i of m.game.f) { fences[i].alive = false; fences[i].solid.dead = true; fences[i].mesh.visible = false; } m.game.d.forEach((o, i) => { if (o) { doors[i].open = true; doors[i].solid.dead = true; doors[i].mesh.visible = false; } }); if (m.game.b) onEvent({ t: 'barracks' }); game.T = m.game.T; m.game.c.forEach((c, i) => (sirens[i].cut = !!c)); if (!m.game.pw) { game.power = 0; setPower(false); } if (m.game.ph !== 'brief') { game.phase = m.game.ph; hudGo(); } baseCatchUp(m.game.base); for (const [i, v] of m.game.sh || []) { const p = players.get(i); if (p) p.sh = v; } for (const [i, e] of m.game.out || []) { const p = players.get(i); if (p) { p.out = true; p.goneBy = e; } } mapV++; m.game.bx.forEach((b, i) => { if (b >= 0 && guards[i]) guards[i].boxed = b; }); m.game.u.forEach((b, i) => { if (b && guards[i]) { guards[i].bare = true; guards[i].char.setOutfit('undies'); guards[i].char.hatM.visible = false; } }); for (const [i, d] of m.game.dr) { const p = players.get(i); if (p) { p.dis = d; p.char.setOutfit(d === 2 ? 'officer' : 'grunt'); } } buildNav(); } else { net.phase = 'lobby'; onLobby(); } voice.callAll(); }
       else if (m.t === 'no') { clearTimeout(to); no(new Error(m.s)); }
       else if (m.t === 'roster') { net.roster = m.r; net.dn = m.dn; net.v = m.v; if (net.phase !== 'game') onLobby(); }
-      else if (m.t === 'lobby') { net.phase = 'lobby'; net.roster = m.r; onLobby(); }
-      else if (m.t === 's') applySnap(m); else onEvent(m);
+      else if (m.t === 'lobby') { net.roster = m.r; endToLobby(); netSend({ t: 'card', ...myCard() }); }
+      else if (m.t === 's') applySnap(m); else if (game.on || m.t === 'start') onEvent(m);
     });
     c.on('close', () => { if (net.host === c) { quitToMenu('The host left, so the squad is closed.'); } });
   });

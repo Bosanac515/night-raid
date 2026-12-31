@@ -62,7 +62,7 @@ function drawStory() {
 function storyChoose() { const o = OPS[story.sel]; if (!storyOpen(story.sel)) return false; prof.op = o.id; prof.play = 'mission'; if (!o.camp) prof.plan.esc = null; changed(); return true; }
 function setupStory() {
   $('stL').onclick = () => storyPick(story.sel - 1); $('stR').onclick = () => storyPick(story.sel + 1);
-  $('stGo').onclick = () => { if (!storyChoose()) return; audioOn(); menuError(); if (net.role === 'client') return; if (net.role === 'solo') { netReset(); begin(playRoster()); } };
+  $('stGo').onclick = () => { if (!storyChoose()) return; audioOn(); menuError(); if (net.role === 'client') return; if (net.role === 'solo') { netReset(); begin(playRoster()); } else setTab('play'); };
   $('stPick').onclick = () => { if (storyChoose()) { sfx('unlock'); document.body.classList.add('planning'); setTab('play'); } };
   $('storyBtn').onclick = () => { audioOn(); sfx('page'); setTab('story'); };
   $('stRail').addEventListener('wheel', (e) => { e.preventDefault(); $('stRail').scrollLeft += e.deltaY + e.deltaX; }, { passive: false });
