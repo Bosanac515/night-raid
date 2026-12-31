@@ -199,6 +199,8 @@ class Char {
       case 'dance': { const b = t * 8.1, k = Math.sin(b), j = Math.sin(b * 0.5); gm = 'away'; drop += 0.07 + Math.abs(k) * 0.08; turn = j * 0.6; hx = j * 0.1; hy = Math.abs(k) * 0.03; const m = Math.floor(t / 3.1) % 3; if (m === 0) { L = [-0.42, 1.1 + k * 0.32, -0.14]; R = [0.42, 1.1 - k * 0.32, -0.14]; } else if (m === 1) { L = [-0.2 + j * 0.3, 0.72, -0.4]; R = [0.2 + j * 0.3, 0.72, -0.4]; } else { L = [-0.36, 0.5, 0.05]; R = [0.3 - j * 0.3, 1.45, -0.1]; } break; }
       case 'carry': gm = 'away'; fl += 0.09; drop += 0.05; L = [-0.13, 0.66, -0.36]; R = [0.17, 0.66, -0.36]; hz = 0.02; break;
       case 'cut': gm = 'away'; { const q = Math.abs(Math.sin(t * 5)) * 0.07; L = [-0.05 - q, 0.84, -0.44]; R = [0.05 + q, 0.84, -0.44]; } kn = 1; break;
+      case 'pick': kn = 1; drop += 0.15; gm = 'away'; { const j = Math.sin(t * 21); L = [-0.07, 0.66, -0.42]; R = [0.09 + j * 0.022, 0.68 + Math.sin(t * 7) * 0.035, -0.43]; hx = 0.07 + Math.sin(t * 1.7) * 0.03; hz = -0.05; pit = -0.25; } break;
+      case 'plant': kn = 1; drop += 0.15; gm = 'away'; { const press = Math.max(0, Math.sin(t * 6)); L = [-0.13, 0.66, -0.4 - press * 0.08]; R = [0.13 - Math.max(0, Math.sin(t * 2.2)) * 0.08, 0.66 + Math.sin(t * 17) * 0.02, -0.4 - press * 0.1]; hz = -0.04; pit = -0.3; fl -= 0.04 * press; } break;
       case 'cheer': gm = 'away'; L = [-0.38, 1.5 + Math.sin(t * 9) * 0.08, -0.05]; R = [0.38, 1.5 + Math.cos(t * 9) * 0.08, -0.05]; break;
     }
     this.kneel = damp(this.kneel, kn, 9, dt); this.drop = damp(this.drop, drop + this.kneel * 0.16, 12, dt); drop = this.drop; const sq = this.air * 0.05;

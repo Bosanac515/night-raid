@@ -174,7 +174,7 @@ function opTasks() {
 function opAct(p, m) {   // host: something you held F for
   const i = m.i | 0, o = game.op.obj[i]; if (!o || opDone(i) || !opOpen(o) || Math.hypot(o.x - p.pos.x, o.z - p.pos.z) > 4) return;
   if (o.k === 'use') { setFlag('o' + i); award(p, o.xpn || 'JOB DONE', 200); feed(who(p), ` · ${o.l}`); if (o.say) cast({ t: 'toast', s: o.say }); }
-  if (o.k === 'boom' && !game.op.fuse.some((f) => f.i === i)) { game.op.fuse.push({ i, t: 4, by: p.id }); cast({ t: 'toast', s: 'Charge set. Get clear!' }); say(p, 'FIRE IN THE HOLE!'); }
+  if (o.k === 'boom' && !game.op.fuse.some((f) => f.i === i)) { game.op.fuse.push({ i, t: 4, by: p.id }); const so = game.op.props[i]?.userData.solid, x = so ? clamp(p.pos.x, so.x0, so.x1) : o.x, z = so ? clamp(p.pos.z, so.z0, so.z1) : o.z, a = Math.atan2(p.pos.x - x, p.pos.z - z); cast({ t: 'planted', p: [r2(x + Math.sin(a) * 0.1), so ? 0.72 : 0.2, r2(z + Math.cos(a) * 0.1)], y: r2(a), s: 4 }); cast({ t: 'toast', s: 'Charge set. Get clear!' }); say(p, 'FIRE IN THE HOLE!'); }
   if (o.k === 'free') { const n = pows.find((q) => q.obj === i); if (n) { n.state = 'follow'; n.leader = p.id; } setFlag('o' + i); award(p, o.look === 'officer' ? 'GOT THEM' : 'FREED', 200); feed(who(p), ` · ${o.l}`); }
 }
 function opStep(dt) {
@@ -195,7 +195,7 @@ function opFlag(m) {   // every screen: a job was done
 }
 function opBlast(p) { if (!game.op) return; game.op.obj.forEach((o, i) => { if (o.k === 'boom' && !opDone(i) && opOpen(o) && Math.hypot(o.x - p.x, o.z - p.z) < 4) setFlag('o' + i); }); }
 function opFind(at, fast) {   // what F does where you stand
-  const O = game.op; for (let i = 0; i < O.obj.length; i++) { const o = O.obj[i]; if (opDone(i) || !opOpen(o) || o.k === 'ko' || o.k === 'hold') continue; if (at(o, o.k === 'free' ? 2.6 : 3, 0.2)) return { a: 'op', i, T: o.T * fast, s: `Hold F: ${o.l.toLowerCase()}`, pose: 'work' }; }
+  const O = game.op; for (let i = 0; i < O.obj.length; i++) { const o = O.obj[i]; if (opDone(i) || !opOpen(o) || o.k === 'ko' || o.k === 'hold') continue; if (!at(o, o.k === 'free' ? 2.6 : 3, 0.2)) continue; const caged = o.k === 'free' && o.look !== 'officer'; if (caged && !(game.key || game.plan.tool === 'keys')) return { a: 'op', i, T: 0, lock: true, s: `Press F to pick the lock: ${o.l.toLowerCase()}` }; return { a: 'op', i, T: caged ? 0.8 : o.T * fast, s: caged ? `Hold F to unlock (you have the keys): ${o.l.toLowerCase()}` : `Hold F: ${o.l.toLowerCase()}`, pose: o.k === 'boom' ? 'plant' : 'work' }; }
   if (flag('need') && Math.hypot(O.exit.x - me.pos.x, O.exit.z - me.pos.z) < 6) { const rest = pows.some((n) => n.state !== 'aboard'), others = humans().filter((p) => !p.out).length > 1; if (rest || others) return { a: 'exit', i: 0, T: 2, s: rest ? 'Hold F to leave without everyone' : 'Hold F to leave without the others' }; }
   return null;
 }

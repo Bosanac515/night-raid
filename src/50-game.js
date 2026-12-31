@@ -1,13 +1,13 @@
 // ===== Game state. One player's browser (the host) runs guards, prisoners, squadmates and rules. =====
 const game = { on: false, phase: 'menu', T: 0, alert: 0, heat: 0, siren: false, tow: [0, 0, 0, 0], huts: [0, 0, 0, 0], saved: 0, diff: 1, power: 1, cut: 0, marks: new Map(), hot: false, fl: {}, plan: cleanPlan(prof.plan), esc: null, flyN: 1, flyT: 0 };
 const D = () => DIFF[game.diff] || DIFF[1];
-const players = new Map(), guards = [], pows = [], dyns = [], birds = [], drops = [], clues = [];
+const players = new Map(), guards = [], pows = [], dyns = [], birds = [], drops = [], clues = [], plants = [];
 let me = null;
 const isHost = () => net.role !== 'client';
 const newStats = () => ({ ko: 0, bonk: 0, pan: 0, ff: 0, air: 0, rev: 0, downs: 0, huts: 0, saved: 0, drag: 0, noise: 0, shots: 0, boom: 0, xp: 0, hid: 0, hats: 0, sync: 0, multi: 0, disHut: 0, hurt: 0, bird: 0, tag: 0, boss: 0, block: 0, alt: 0, flare: 0 });
 const mineToRun = (e) => e === me || (isHost() && (e.bot || e.k !== 'p'));   // who simulates this body
 const GSTATE = ['nap', 'routine', 'notice', 'investigate', 'search', 'combat', 'siren', 'held', 'ko'], GTYPE = ['grunt', 'vet', 'officer', 'heavy', 'sniper'], NSTATE = ['locked', 'follow', 'stay', 'board', 'aboard'];
-const GACT = ['', 'smoke', 'scratch', 'stretch', 'watch', 'chat', 'warm', 'lean', 'sit', 'sleep', 'poke', 'crank', 'held', 'wake', 'work', 'peek', 'lookup', 'salute', 'vent'], PACT = ['', 'slap', 'work', 'drag', 'climb', 'throw', 'plate', 'choke', 'crank', 'ride', 'fall', 'chute', 'lie', 'carry', 'cut', 'dance', 'salute', 'point', 'clap', 'vault', 'flex', 'watch', 'stretch', 'scratch', 'wave'], WPS = ['pri', 'sec', 'mel'];
+const GACT = ['', 'smoke', 'scratch', 'stretch', 'watch', 'chat', 'warm', 'lean', 'sit', 'sleep', 'poke', 'crank', 'held', 'wake', 'work', 'peek', 'lookup', 'salute', 'vent'], PACT = ['', 'slap', 'work', 'drag', 'climb', 'throw', 'plate', 'choke', 'crank', 'ride', 'fall', 'chute', 'lie', 'carry', 'cut', 'dance', 'salute', 'point', 'clap', 'vault', 'flex', 'watch', 'stretch', 'scratch', 'wave', 'pick', 'plant'], WPS = ['pri', 'sec', 'mel'];
 const GUN = { grunt: { w: 'garand' }, vet: { w: 'thompson' }, officer: { w: 'colt' }, heavy: { w: 'bar' }, sniper: { w: 'springfield', p: { sight: 'scope' } } };
 const gunOf = (p) => (p.wp === 'mel' ? { w: p.load.mel } : p.load[p.wp]);
 const statOf = (p) => { const g = gunOf(p); if (p._sg !== g || p._sk !== p.sk) { p._sg = g; p._sk = p.sk; const W = gunStats(g); if (W.rec && hasSkill(p, 'steady')) W.rec = [W.rec[0] * 0.8, W.rec[1] * 0.8]; if (W.rel && hasSkill(p, 'fingers')) { W.rel *= 0.75; W.relE *= 0.75; } p._st = W; } return p._st; };
@@ -39,7 +39,7 @@ function addBird(i) { const m = new THREE.Mesh(birdGeo(), MAT.prop); m.castShado
 
 function clearMission(to = 'camp') {
   game.op = curOp = null; setWorld(to);
-  for (const l of [guards, pows]) { for (const e of l) e.char.dispose(); l.length = 0; } for (const p of players.values()) p.char.dispose(); players.clear(); me = null; for (const d of dyns) scene.remove(d.m); dyns.length = 0; for (const b of birds) scene.remove(b.m); birds.length = 0; for (const d of drops) scene.remove(d.m); drops.length = 0; smokes.length = 0; clues.length = 0; game.marks.clear(); game.vs = null; game.slowT = 0; if (snackM) snackM.visible = false;
+  for (const l of [guards, pows]) { for (const e of l) e.char.dispose(); l.length = 0; } for (const p of players.values()) p.char.dispose(); players.clear(); me = null; for (const d of dyns) scene.remove(d.m); dyns.length = 0; plantClear(); for (const b of birds) scene.remove(b.m); birds.length = 0; for (const d of drops) scene.remove(d.m); drops.length = 0; smokes.length = 0; clues.length = 0; game.marks.clear(); game.vs = null; game.slowT = 0; if (snackM) snackM.visible = false;
   for (const f of fences) { f.alive = true; f.solid.dead = false; f.mesh.visible = true; } for (const d of doors) { d.open = false; d.solid.dead = false; d.mesh.visible = true; d.mesh.position.copy(d.home); d.mesh.rotation.set(0, 0, 0); d.v = null; } for (const s of sirens) { s.cut = false; s.l.material.opacity = 0; } for (const b of boxes) { b.body = null; b.n = 0; b.open = 0; }
   resetBase(); game.run = (game.run || 0) + 1; barracksRubble.visible = false; barracksRubble.userData.solid.dead = true; truck.position.copy(TRUCK); truck.rotation.x = 0; truck.userData.solid.dead = false; setPower(true);
   Object.assign(game, { on: true, phase: 'brief', T: 0, alert: 0, heat: 0, siren: false, sirenT: 0, quiet: 0, tow: [0, 0, 0, 0], huts: [0, 0, 0, 0], saved: 0, fl: {}, leaveBy: null, flyN: game.plan.tool === 'radio' ? 2 : 1, flyT: 0, intro: null, loud: 0, sirDone: 0, failS: null, bossN: 0, slowT: 0, waveT: 0, wave: 0, bar: 0, leaveT: 0, zoneT: 0, failT: 0, power: 1, cut: 0, spotted: 0, found: 0, shots: 0, key: false, hot: false, search: null, briefT: 0, everSiren: false, contactT: 99, sirT: 0, clueT: 0, noiseT: 0 }); dangerT = -9; buildNav();
@@ -84,7 +84,8 @@ function setWp(p, w) { if (p.wp === w) return; p.wp = w; }
 function act(p, m) {
   const i = m.i | 0;
   missionAct(p, m); if (m.a === 'flare') { p.stats.flare++; award(p, 'STUCK THE LANDING', 100); } if (m.a === 'emote') cast({ t: 'emote', i: p.id, e: PACT.includes(m.e) ? m.e : '' }, p.id);
-  if (m.a === 'door' && !game.huts[i]) openHut(i, p, false, game.key || hasSkill(p, 'lock') || game.plan.tool === 'keys');
+  if (m.a === 'door' && !game.huts[i]) openHut(i, p, false, game.key || hasSkill(p, 'lock') || game.plan.tool === 'keys' || !!m.q);
+  if (m.a === 'pickfail' && !game.vs && game.phase === 'play') noise(p.pos, hasSkill(p, 'lock') ? 3 : 7, 'odd', p);
   if (m.a === 'revive') { const o = players.get(m.i); if (o?.down) revive(o, p); }
   if (m.a === 'drag') { p.drag = m.k ? { k: m.k, i: m.i } : null; if (m.k) p.sus = 2; }
   if (m.a === 'horn' && game.phase === 'play' && game.saved > 0 && exitOpen(mainOut())) leave(mainOut().id);
@@ -131,7 +132,7 @@ function onEvent(m) {
     case 'mark': if (m.on) { game.marks.set(m.i, { t: m.x ? 1e9 : 30, n: m.n, by: m.by }); sfx('mark'); } else game.marks.delete(m.i); break;
     case 'syncd': sfx('sync'); break;
     case 'dyn': spawnThrow(vec(m.p), vec(m.v), m.i, m.k); break; case 'tact': spawnThrow(vec(m.p), vec(m.v), m.i, m.k); break;
-    case 'boom': boom(vec(m.p), m.s || 1); break;
+    case 'boom': boom(vec(m.p), m.s || 1); break; case 'planted': plantAdd(m); break;
     case 'fence': { const f = fences[m.i]; if (!f) break; f.alive = false; f.solid.dead = true; f.mesh.visible = false; mapV++; if (m.q) sfx('cut', V(f.x, 1, f.z)); for (let i = 0; i < (m.q ? 4 : 12); i++) bit(V(f.x + rand(-1.6, 1.6), rand(0.3, 2), f.z + rand(-1.6, 1.6)), V(rand(-7, 7), rand(3, 9), rand(-7, 7)), rand(0.14, 0.4), pick([WOOD, WOOD2]), 2.4); buildNav(); break; }
     case 'door': { const d = doors[m.i]; if (!d) break; game.huts[m.i] = 1; mapV++; d.open = true; d.solid.dead = true; d.v = m.x ? V(rand(6, 9), 7, rand(-3, 3)) : V(3.2, 2.4, 0); d.w = V(rand(-4, 4), rand(-3, 3), rand(3, 6)); sfx('wood', d.home); burst(V(d.x, 1.2, d.z), 14, 4, [WOOD, WOOD2], 0.12, 1); buildNav(); break; }
     case 'barracks': barracksRubble.visible = true; barracksRubble.userData.solid.dead = false; game.bar = 1; buildNav(); break;
