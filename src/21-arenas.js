@@ -102,6 +102,7 @@ function setWorld(id) {
   if (world === id) return; const cur = world === 'camp' ? campG : arenaCache[world]?.g; if (cur) cur.visible = false; world = id; mapDirty = true; const away = id.startsWith('op:'); campAway(away);
   if (id === 'camp') { arena = null; campG.visible = true; solids.length = 0; solids.push(...campSolids); Object.assign(BOUNDS, CAMP_B); }
   else { arena = arenaCache[id] ||= away ? buildOpWorld(id.slice(3)) : buildArena(id); arena.g.visible = true; solids.length = 0; solids.push(...arena.solids); const [w, d] = arena.half; Object.assign(BOUNDS, { x0: -w + 0.4, x1: w - 0.4, z0: -d + 0.4, z1: d - 0.4 }); }
+  if (away) { GRASS.length = 0; GRASS.push(...arena.grass); }
   setSky(away ? arena.op.sky : null); buildNav(); renderer.shadowMap.needsUpdate = true; try { renderer.compile(scene, camera); } catch { /* warm up only */ }
 }
 const inSlick = (x, z) => !!arena && arena.K.slicks.some((s) => x > s[0] && x < s[2] && z > s[1] && z < s[3]);

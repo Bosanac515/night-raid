@@ -42,7 +42,7 @@ function opMaker(K, op, L2) {
     bags(x, z, len = 4, along = true) { busy.push([x, z, len / 2 + 0.6]); const w = along ? len : 0.7, d = along ? 0.7 : len; for (let y = 0; y < 3; y++) for (let i = 0; i < len / 0.8 - (y % 2); i++) { const o = -len / 2 + 0.4 + i * 0.8 + (y % 2) * 0.4; B.t(TX.burlap).wedge(x + (along ? o : 0), 0.18 + y * 0.34, z + (along ? 0 : o), along ? 0.82 : 0.62, along ? 0.62 : 0.82, along ? 0.66 : 0.46, along ? 0.46 : 0.66, 0.36, y % 2 ? '#e8d0a0' : '#d8bc88'); } sol(x - w / 2, 0, z - d / 2, x + w / 2, 1.05, z + d / 2); },
     rock(x, z, s = 1.4, c = '#8a80b0') { busy.push([x, z, s + 0.4]); B.t(TX.stone).ball(x, s * 0.45, z, s, c, { sy: 0.75, det: 0, ry: rng() * 3, jit: 0.12 }); const q = s * 0.72; sol(x - q, 0, z - q, x + q, s * 1.05, z + q, { noClimb: s > 1.2 }); },
     tree(x, z, k = L2.tree[0]) {
-      const h = rr(4.2, 6.4); B.t(TX.bark).cyl(x, h / 2, z, 0.14, 0.26, h, k === 'dead' ? '#a08070' : k === 'pine' ? '#6a4a3a' : '#d08a4a', { seg: 6 }); sol(x - 0.22, 0, z - 0.22, x + 0.22, h, z + 0.22, { noClimb: true });
+      const h = rr(4.2, 6.4); B.t(TX.bark).cyl(x, h / 2, z, 0.14, 0.26, h, k === 'dead' ? '#a08070' : k === 'pine' ? '#6a4a3a' : '#d08a4a', { seg: 6 }); sol(x - 0.22, 0, z - 0.22, x + 0.22, h, z + 0.22, { noClimb: true, tree: 1 });
       if (k === 'palm') for (let i = 0; i < 6; i++) { const a = i * 1.05; B.t(TX.stripe).box(x + Math.cos(a) * 1.2, h - 0.1, z + Math.sin(a) * 1.2, 2.5, 0.07, 0.62, i % 2 ? '#4fd86a' : '#2fb45a', { ry: -a, rz: -0.36 }); }
       else if (k === 'pine') for (let i = 0; i < 3; i++) B.t(TX.leaf).cyl(x, h * 0.55 + i * 1.15, z, 0.05, 1.7 - i * 0.42, 1.5, i % 2 ? '#2f7a5a' : '#3a8a66', { seg: 7 }).t(TX.flat).cyl(x, h * 0.55 + i * 1.15 + 0.62, z, 0.05, 0.62 - i * 0.14, 0.35, '#f4faff', { seg: 7 });
       else if (k === 'jungle') for (let i = 0; i < 4; i++) B.t(TX.leaf).ball(x + rr(-1, 1), h + rr(-0.5, 0.6), z + rr(-1, 1), rr(1, 1.6), ['#2fb45a', '#4fd86a', '#238a48'][i % 3], { det: 0, sy: 0.7 });
@@ -111,19 +111,19 @@ const VEH_SEAT = { heli: 1.0, boat: 0.55, truck: 1.1, plane: 1.1 };
 
 // ---- world building
 function buildOpWorld(id) {
-  const op = OPS.find((o) => o.id === id), L2 = LAND[op.land], K = kit(900 + OPS.indexOf(op) * 7); const [hw, hd] = op.half; K.hw = hw; K.hd = hd; const M = opMaker(K, op, L2); op.build(M);
+  const op = OPS.find((o) => o.id === id), L2 = LAND[op.land], K = kit(900 + OPS.indexOf(op) * 7); const [hw, hd] = op.half; K.hw = hw; K.hd = hd; const M = opMaker(K, op, L2), P = opGrown(M); op.build(P); opExtras(P, M, op);
   // the edge of the map: invisible, with scenery beyond it
   for (const [x, z, a, b] of [[0, -hd - 0.5, hw * 2 + 2, 1], [0, hd + 0.5, hw * 2 + 2, 1], [-hw - 0.5, 0, 1, hd * 2], [hw + 0.5, 0, 1, hd * 2]]) K.sol(x - a / 2, 0, z - b / 2, x + a / 2, 9, z + b / 2, { noClimb: true, see: false, shot: false });
   // ground, painted where paths, floors and water go
   const cs = 1, gx = hw * 2, gz = hd * 2, geo = new THREE.PlaneGeometry(gx, gz, gx / cs, gz / cs).toNonIndexed(); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position, col = [], tx = [], c = new THREE.Color(), rng = seeded(op.year); for (let i = 0; i < p.count; i += 6) { let x = 0, z = 0; for (let j = 0; j < 6; j++) { x += p.getX(i + j) / 6; z += p.getZ(i + j) / 6; } let q = (Math.floor(x / 5) + Math.floor(z / 5) + (rng() < 0.2 ? 1 : 0)) % 2 ? L2.a : L2.b; for (const r of M.paints) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) q = r[4]; c.set(q[0]).multiplyScalar(0.955 + rng() * 0.09); for (let j = 0; j < 6; j++) { col.push(c.r, c.g, c.b); tx.push(q[1]); } } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('tx', new THREE.Float32BufferAttribute(tx, 1)); geo.computeVertexNormals(); const ground = new THREE.Mesh(geo, MAT.world); ground.receiveShadow = true;
   const g = new THREE.Group(); g.add(ground); const far = new Build(5); far.t(op.land === 'sea' || op.land === 'beach' ? TX.stone : TX.leaf).box(0, -0.45, 0, 340, 0.6, 340, L2.far, { jit: 0 });
   if (op.land !== 'sea') for (let i = 0; i < 90; i++) { const a = rng() * TAU, r = 1.12 + rng() * 1.1, x = Math.cos(a) * (hw + 8) * r, z = Math.sin(a) * (hd + 8) * r; if (Math.abs(x) < hw + 3 && Math.abs(z) < hd + 3) continue; const h = 4 + rng() * 6; if (op.land === 'city') far.t(TX.stone).box(x, h / 2, z, 4 + rng() * 6, h, 4 + rng() * 6, WALLS[(rng() * 6) | 0], { jit: 0.1 }); else if (op.land === 'desert') far.t(TX.stone).ball(x, 0, z, 3 + rng() * 6, '#d0965a', { sy: 0.6, det: 0 }); else { far.t(TX.bark).cyl(x, h / 2, z, 0.16, 0.26, h, '#b0784a', { seg: 5 }); far.t(TX.leaf).ball(x, h + 0.4, z, 1.6 + rng(), op.land === 'forest' ? '#3a8a66' : '#2fb45a', { sy: 0.8, det: 0 }); } }
-  g.add(far.mesh(MAT.world, false)); g.add(K.B.mesh()); const gl = K.G.mesh(MAT.glow, false); gl.receiveShadow = false; g.add(gl); for (const l of K.lights) g.add(l);
+  skyline(far, op.land, hw, hd); g.add(far.mesh(MAT.world, false)); g.add(K.B.mesh()); g.add(grassMesh(M.grass, GRASS_TINT[op.land], op.year)); const gl = K.G.mesh(MAT.glow, false); gl.receiveShadow = false; g.add(gl); for (const l of K.lights) g.add(l);
   const props = M.obj.map((o) => { if (!o.prop || o.k === 'free' || o.k === 'ko' || o.k === 'hold') return null; const m = opProp(o); g.add(m); const s = K.sol(o.x - 0.6, 0, o.z - 0.4, o.x + 0.6, 1, o.z + 0.4, { nav: false }); if (o.prop === 'jet' || o.prop === 'car' || o.prop === 'boat') Object.assign(s, { x0: o.x - 1.1, x1: o.x + 1.1, z0: o.z - 2.4, z1: o.z + 2.4, y1: 1.6 }); m.userData.solid = s; return m; });
   const ins = { id: 'op', n: op.in.n, d: '', kind: op.in.kind, x: op.in.x, z: op.in.z, yaw: op.in.yaw || 0 }, exit = { id: 'op', n: op.out.n, d: op.out.d || '', x: op.out.x, z: op.out.z, foot: 0 };
   const vIn = op.in.kind === 'ride' ? opVehicle(op.in.veh) : null, vOut = opVehicle(op.out.veh); if (vIn) g.add(vIn); g.add(vOut);
   g.visible = false; scene.add(g);
-  return { id: 'op:' + id, n: op.n, g, K: { ...K, spin: [], spawns: [], roam: [] }, solids: K.S, half: op.half, M, props, ins, exit, vIn, vOut, op };
+  return { id: 'op:' + id, n: op.n, g, K: { ...K, spin: [], spawns: [], roam: [] }, solids: K.S, half: op.half, grass: M.grass, stairs: M.stairs || [], M, props, ins, exit, vIn, vOut, op };
 }
 
 // ---- the camp's own things are put away while you are somewhere else
@@ -131,7 +131,7 @@ const CAMP_LISTS = () => [sirens, doors, fences, boxes, fuelM, searchlights, TOW
 let campStash = null;
 function campAway(away) {
   if (away && !campStash) campStash = CAMP_LISTS().map((l) => l.splice(0, l.length));
-  else if (!away && campStash) { CAMP_LISTS().forEach((l, i) => l.push(...campStash[i])); campStash = null; }
+  else if (!away && campStash) { GRASS.length = 0; CAMP_LISTS().forEach((l, i) => l.push(...campStash[i])); campStash = null; }
 }
 let skyKeep = null;
 function setSky(theme) {
@@ -224,7 +224,7 @@ function opLeaveCam() { const O = game.op, v = O.vOut; camera.position.set(O.exi
 let opPic = null, opPicKey = '';
 function opImage() {
   const key = world + mapV; if (opPic && opPicKey === key) return opPic; opPicKey = key; const [hw, hd] = arena.half, op = arena.op;
-  return (opPic = mapImage(solids, { x0: -hw, x1: hw, z0: -hd, z1: hd }, (c, list) => { c.fillStyle = '#26205a'; c.fillRect(-hw - 14, -hd - 14, hw * 2 + 28, hd * 2 + 28); c.fillStyle = LAND[op.land].a[0]; c.fillRect(-hw, -hd, hw * 2, hd * 2); for (const r of arena.M.paints) { c.fillStyle = r[4][0]; c.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); } for (const s of list) { if (s.ghost || s.dead || s.y1 < 0.5 || s.y0 > 1.4 || s.x1 - s.x0 > hw * 1.9 || s.z1 - s.z0 > hd * 1.9 || s.x0 >= hw || s.x1 <= -hw || s.z0 >= hd || s.z1 <= -hd) continue; c.fillStyle = s.y1 > 1.6 ? '#fff3cf' : '#ffc98a'; c.fillRect(s.x0, s.z0, s.x1 - s.x0, s.z1 - s.z0); } }));
+  return (opPic = mapImage(solids, { x0: -hw, x1: hw, z0: -hd, z1: hd }, (c, list) => opPaint(c, arena, list)));
 }
 function opPlanMap(c, w, h) {
   const m = opImage(), k = Math.min(w / m.w, h / m.h), ox = (w - m.w * k) / 2, oy = (h - m.h * k) / 2, at = (x, z) => [ox + (x - m.x) * k, oy + (z - m.z) * k];

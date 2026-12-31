@@ -1,4 +1,5 @@
 // ===== Main loop =====
+campExtras();
 let grT = 0, upHold = 12, triedUp = false, lastT = 0, fpsA = 60, fpsT = 0, menuTm = 0;
 function simStep(dt) {
   if (game.phase !== 'brief') game.T += dt; else if (!isHost()) game.briefT += dt; dynStep(dt); plantStep(dt); dropStep(dt); if (game.phase === 'play' && me) localStep(dt);
