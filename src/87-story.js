@@ -46,7 +46,7 @@ function storyPick(i, quiet) {
   story.toLon = o.ll[1]; story.toLat = clamp(o.ll[0] * 0.8, -40, 48); if (!quiet) sfx('page');
   $('stNum').textContent = `Mission ${story.sel + 1} of ${OPS.length} · ${opEra(o)[1]}`; $('stName').textContent = `${o.n}, ${o.year}`; $('stWhere').textContent = o.place; $('stBrief').textContent = open2 ? o.brief : `Finish ${OPS[story.sel - 1].n} to open this one.`;
   $('stJobs').replaceChildren(...(open2 ? opJobs(o) : []).map((j) => el('li', '', j)));
-  $('stKit').textContent = !open2 ? '' : o.camp ? 'Your own loadout. Choose your way in and out, or run it as an escalation.' : `You get there by ${o.in.n.toLowerCase()} and leave by ${o.out.n}. Standard issue: ${ERA_KIT[o.era][2]}. Or bring a gun you bought, if it existed by then.`;
+  $('stKit').textContent = !open2 ? '' : o.camp ? 'Your own loadout. Choose your way in and out, or run it as an escalation.' : `Mastery ${mastery(o.id)}/5. Plan your way in, way out, disguise and gear. Standard issue: ${ERA_KIT[o.era][2]}. Or bring a gun you bought, if it existed by then.`;
   $('stBest').textContent = best ? `${'★'.repeat(Math.round(best.stars))}${'☆'.repeat(5 - Math.round(best.stars))}  ${best.rank} · ${DIFF[best.diff]?.n || ''}` : storyDone(o.id) ? 'Completed' : '';
   $('stGo').disabled = $('stPick').disabled = !open2; $('stGo').textContent = open2 ? 'DEPLOY' : 'LOCKED';
   const cards = [...$('stRail').querySelectorAll('button')]; cards.forEach((c, n) => c.classList.toggle('on', n === story.sel)); const c = cards[story.sel], rail = $('stRail'); if (c) rail.scrollTo({ left: c.offsetLeft - rail.clientWidth / 2 + c.clientWidth / 2, behavior: quiet ? 'auto' : 'smooth' });
@@ -63,7 +63,7 @@ function storyChoose() { const o = OPS[story.sel]; if (!storyOpen(story.sel)) re
 function setupStory() {
   $('stL').onclick = () => storyPick(story.sel - 1); $('stR').onclick = () => storyPick(story.sel + 1);
   $('stGo').onclick = () => { if (!storyChoose()) return; audioOn(); menuError(); if (net.role === 'client') return; if (net.role === 'solo') { netReset(); begin(playRoster()); } };
-  $('stPick').onclick = () => { if (storyChoose()) { sfx('unlock'); setTab('play'); } };
+  $('stPick').onclick = () => { if (storyChoose()) { sfx('unlock'); document.body.classList.add('planning'); setTab('play'); } };
   $('storyBtn').onclick = () => { audioOn(); sfx('page'); setTab('story'); };
   $('stRail').addEventListener('wheel', (e) => { e.preventDefault(); $('stRail').scrollLeft += e.deltaY + e.deltaX; }, { passive: false });
   addEventListener('keydown', (e) => { if (screenNow !== 'menu' || tab !== 'story' || e.target.tagName === 'INPUT') return; if (e.code === 'ArrowRight' || e.code === 'KeyD') storyPick(story.sel + 1); if (e.code === 'ArrowLeft' || e.code === 'KeyA') storyPick(story.sel - 1); });

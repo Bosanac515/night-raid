@@ -23,7 +23,7 @@ const ERA_KIT = { 1945: ['garand', 'colt', 'M1 rifle and the old pistol'], 1968:
 function opMaker(K, op, L2) {
   const { B, G, sol } = K, rng = seeded(op.year + op.id.length * 17), paints = [], rr = (a, b) => a + rng() * (b - a), busy = [];
   const M = {
-    K, rng, paints, guards: [], obj: [], captives: [], waveAt: [], props: [],
+    K, rng, paints, guards: [], obj: [], captives: [], waveAt: [], props: [], waters: [],
     paint(x0, z0, x1, z1, c = L2.path) { paints.push([x0, z0, x1, z1, c]); },
     block(x, z, w, d, h, c, t = TX.crate, o = {}) { busy.push([x, z, Math.max(w, d) / 2 + 1]); return K.box(x, z, w, d, h, c, t, o); },
     wall(x0, z0, x1, z1, h = 2.6, c = '#d8a070', t = TX.stone) { const w = Math.abs(x1 - x0) || 0.5, d = Math.abs(z1 - z0) || 0.5, x = (x0 + x1) / 2, z = (z0 + z1) / 2; B.t(t).box(x, h / 2, z, w, h, d, c, { jit: 0.07 }).t(TX.flat).box(x, h + 0.07, z, w + 0.14, 0.14, d + 0.14, '#5a4a7a'); sol(x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, { noClimb: h > 1.6 }); for (let i = 0; i <= Math.max(w, d) / 3; i++) busy.push([w > d ? x0 + Math.sign(x1 - x0) * i * 3 : x, w > d ? z : z0 + Math.sign(z1 - z0) * i * 3, 1.4]); },
@@ -53,7 +53,7 @@ function opMaker(K, op, L2) {
     tower(x, z) { busy.push([x, z, 2.6]); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { B.t(TX.bark).cyl(x + a * 1.1, 2.4, z + b * 1.1, 0.11, 0.14, 4.8, '#8a5a3a', { seg: 5 }); sol(x + a * 1.1 - 0.14, 0, z + b * 1.1 - 0.14, x + a * 1.1 + 0.14, 4.8, z + b * 1.1 + 0.14, { noClimb: true }); } B.t(TX.wood).box(x, 4.8, z, 2.8, 0.2, 2.8, '#a8703a').box(x, 5.4, z + 1.3, 2.8, 0.9, 0.14, '#8a5a3a').box(x, 5.4, z - 1.3, 2.8, 0.9, 0.14, '#8a5a3a').t(TX.burlap).box(x, 7, z, 3.4, 0.22, 3.4, '#8a4a5a'); G.ball(x, 6.2, z, 0.24, '#ffe9a0', { jit: 0 }); },
     car(x, z, along = true, c = '#5a7a52') { const w = along ? 4 : 2, d = along ? 2 : 4; busy.push([x, z, 3]); B.t(TX.metal).box(x, 0.85, z, w, 0.8, d, c).box(x + (along ? -0.9 : 0), 1.6, z + (along ? 0 : -0.9), along ? 1.6 : 1.8, 0.75, along ? 1.8 : 1.6, c).t(TX.flat).box(x + (along ? -1.72 : 0), 1.68, z + (along ? 0 : -1.72), along ? 0.06 : 1.5, 0.45, along ? 1.5 : 0.06, '#8fe8ff'); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.t(TX.leather).cyl(x + a * (along ? 1.4 : 1), 0.42, z + b * (along ? 1 : 1.4), 0.42, 0.42, 0.34, '#20243f', { rx: along ? Math.PI / 2 : 0, rz: along ? 0 : Math.PI / 2, seg: 10 }); sol(x - w / 2, 0, z - d / 2, x + w / 2, 2, z + d / 2, { noClimb: true }); },
     wreck(x, z) { busy.push([x, z, 5]); B.t(TX.metal).box(x, 0.9, z, 4.4, 1.5, 2, '#4a5a52', { rz: 0.16, ry: 0.4 }).box(x + 3.4, 1.3, z - 1.4, 3.4, 0.5, 0.5, '#3a4a44', { ry: 0.45, rz: 0.25 }).box(x - 0.6, 2.1, z + 0.4, 7.4, 0.09, 0.34, '#20243f', { ry: 1.2, rz: -0.14 }).box(x - 2.8, 0.2, z + 2.2, 2.4, 0.2, 0.8, '#30383c', { ry: -0.7 }); sol(x - 2.2, 0, z - 1.3, x + 2.2, 1.8, z + 1.3, { noClimb: true }); for (let i = 0; i < 3; i++) G.ball(x + rr(-1.4, 1.4), 1.7, z + rr(-0.8, 0.8), 0.22, '#ff8a1c', { jit: 0 }); },
-    water(x0, z0, x1, z1) { G.box((x0 + x1) / 2, 0.02, (z0 + z1) / 2, x1 - x0, 0.04, z1 - z0, '#1f7fd0', { jit: 0 }); for (let i = 0; i < ((x1 - x0) * (z1 - z0)) / 26; i++) G.box(rr(x0 + 1, x1 - 1), 0.06, rr(z0 + 0.3, z1 - 0.3), rr(0.8, 2.2), 0.02, 0.12, '#9fe0ff', { jit: 0 }); sol(x0, 0, z0, x1, 0.9, z1, { see: false, shot: false, ghost: true }); paints.push([x0, z0, x1, z1, ['#1f6fc0', TX.stone]]); },
+    water(x0, z0, x1, z1) { M.waters.push([x0, z0, x1, z1]); G.box((x0 + x1) / 2, 0.02, (z0 + z1) / 2, x1 - x0, 0.04, z1 - z0, '#1f7fd0', { jit: 0 }); for (let i = 0; i < ((x1 - x0) * (z1 - z0)) / 26; i++) G.box(rr(x0 + 1, x1 - 1), 0.06, rr(z0 + 0.3, z1 - 0.3), rr(0.8, 2.2), 0.02, 0.12, '#9fe0ff', { jit: 0 }); sol(x0, 0, z0, x1, 0.9, z1, { see: false, shot: false, ghost: true }); paints.push([x0, z0, x1, z1, ['#1f6fc0', TX.stone]]); },
     lamp(x, z, c = '#ffd27a', i = 30) { B.t(TX.metal).cyl(x, 2, z, 0.07, 0.09, 4, '#3a3a68', { seg: 5 }); G.ball(x, 4.1, z, 0.22, c, { jit: 0 }); sol(x - 0.1, 0, z - 0.1, x + 0.1, 4, z + 0.1, { noClimb: true }); if (K.lights.length < 12) K.lamp(x, 4.2, z, c, i, 18); },
     pad(x, z) { paints.push([x - 4.5, z - 4.5, x + 4.5, z + 4.5, ['#5a5a80', TX.metal]]); for (const [a, b, w, d] of [[-1.4, 0, 0.6, 4], [1.4, 0, 0.6, 4], [0, 0, 2.8, 0.6]]) G.box(x + a, 0.03, z + b, w, 0.03, d, '#ffe05a', { jit: 0 }); busy.push([x, z, 6]); },
     // ---- people
@@ -144,11 +144,12 @@ function setSky(theme) {
 
 // ---- a raid in progress
 function opBegin(id) {   // every screen: the world is already switched
-  const A = arena, op = A.op;
-  game.op = curOp = { id, def: op, ins: A.ins, exit: A.exit, obj: A.M.obj, props: A.props, vIn: A.vIn, vOut: A.vOut, hold: {}, waveT: 8, waves: 0, loud: 0, fuse: [] };
+  const A = arena, op = A.op, S = opSpots(A), P = (game.prep = cleanPrep(A, game.prep)), ins = S.ins.find((q) => q.id === P.in), exit = S.outs.find((q) => q.id === P.out);
+  let vOut = A.vOut; if (exit.id === 'alt') { vOut = A.vAlt ||= opVehicle(exit.veh); A.g.add(vOut); } for (const v of [A.vOut, A.vAlt, A.vIn]) if (v) { v.visible = false; v.rotation.set(0, 0, 0); }
+  game.op = curOp = { id, def: op, ins, exit, obj: A.M.obj, props: A.props, vIn: ins.id === 'main' ? A.vIn : null, vOut, hold: {}, waveT: 8, waves: 0, loud: 0, fuse: [] };
   Object.assign(game, { power: 0 }); game.fl = { radio: 1, ledger: 1 };
   for (const m of A.props) if (m) { m.visible = true; m.userData.solid.dead = false; }
-  A.vOut.position.set(A.exit.x + (op.out.vx || 0), op.out.veh === 'heli' ? 60 : 0, A.exit.z); A.vOut.visible = op.out.veh !== 'heli'; if (A.vIn) A.vIn.visible = false;
+  vOut.position.set(exit.x + (exit.vx || 0), exit.veh === 'heli' ? 60 : 0, exit.z); vOut.visible = !exit.foot && exit.veh !== 'heli';
   buildNav();
 }
 function opPeople() {   // guards and whoever needs getting out
@@ -160,7 +161,7 @@ function opPeople() {   // guards and whoever needs getting out
     const n = Object.assign(baseEnt('n', i, c), { hut: 0, vip: q.look !== 'pow', obj: q.obj, state: 'locked', leader: null, board: 0, from: V() }); n.pos.set(q.x, 0, q.z); n.tpos.copy(n.pos); n.last.copy(n.pos); n.yaw = 0; n.char.t += i; pows.push(n);
   });
 }
-const opReady = () => !game.op || game.op.def.out.veh !== 'heli' || game.op.landT > 5.4;
+const opReady = () => !game.op || game.op.exit.veh !== 'heli' || game.op.landT > 5.4;
 const opStand = (o) => (o.prop === 'jet' || o.prop === 'car' || o.prop === 'boat' ? 3.1 : 1.1);   // how far back to stand from the thing
 const opDone = (i) => !!game.fl['o' + i];
 const opOpen = (o) => o.after === undefined || [o.after].flat().every(opDone);
@@ -188,7 +189,7 @@ function opStep(dt) {
   if (!flag('need') && O.obj.every((o, i) => o.opt || opDone(i))) setFlag('need');
 }
 function opFlag(m) {   // every screen: a job was done
-  if (!game.op) return; if (m.k === 'need') { sfx('sync'); if (game.op.def.out.veh === 'heli') { game.op.vOut.visible = true; game.op.landT = 0; sfx('plane'); } }
+  if (!game.op) return; if (m.k === 'need') { sfx('sync'); if (game.op.exit.veh === 'heli') { game.op.vOut.visible = true; game.op.landT = 0; sfx('plane'); } }
   const n = /^o(\d+)$/.exec(m.k); if (!n) return; const i = +n[1], o = game.op.obj[i], prop = game.op.props[i]; if (!o) return;
   if (o.k === 'boom' && prop) { prop.visible = false; prop.userData.solid.dead = true; buildNav(); } else if (o.k === 'use') sfx('unlock'); mapV++;
 }
@@ -212,10 +213,10 @@ function opVehicles(dt) {
   if (O.landT !== undefined && game.phase !== 'leave') { O.landT += dt; const k = clamp(O.landT / 6); O.vOut.position.set(O.exit.x, lerp(46, 0, smooth(k)), O.exit.z + (1 - k) ** 2 * 40); if (k < 1 && k > 0.6 && Math.random() < dt * 24) puff(V(O.exit.x + rand(-6, 6), 0.3, O.exit.z + rand(-6, 6)), rand(0.6, 1.3), '#e8d0a0', 0.8, V(0, 0.8, 0)); }
 }
 function opLeaveMove(dt) {
-  const O = game.op, veh = O.def.out.veh, t = isHost() ? game.leaveT : (game.leaveT += dt), k = Math.max(0, t - 0.8), v = O.vOut; v.visible = true;
+  const O = game.op, veh = O.exit.veh, t = isHost() ? game.leaveT : (game.leaveT += dt), k = Math.max(0, t - 0.8), v = O.vOut; v.visible = true;
   if (veh === 'heli') { v.position.set(O.exit.x, k * k * 1.3, O.exit.z - Math.max(0, k - 1.6) ** 2 * 3); v.rotation.x = -clamp((k - 1.4) * 0.08, 0, 0.18); if (k < 2 && Math.random() < 0.8) puff(V(O.exit.x + rand(-6, 6), 0.3, O.exit.z + rand(-6, 6)), rand(0.6, 1.3), '#e8d0a0', 0.8, V(0, 0.8, 0)); }
   else if (veh === 'plane') { v.position.set(O.exit.x, Math.max(0, k - 2.4) ** 2 * 2.4, O.exit.z - k * k * 2.2); v.rotation.x = clamp((k - 2.2) * 0.12, 0, 0.22); }
-  else { v.position.set(O.exit.x + (O.def.out.vx || 0), veh === 'boat' ? -0.1 + Math.sin(t * 3) * 0.06 : Math.abs(Math.sin(t * 13)) * 0.06, O.exit.z + (O.def.out.dir || -1) * k * k * 1.4); v.rotation.y = (O.def.out.dir || -1) > 0 ? Math.PI : 0; }
+  else { v.position.set(O.exit.x + (O.exit.vx || 0), veh === 'boat' ? -0.1 + Math.sin(t * 3) * 0.06 : Math.abs(Math.sin(t * 13)) * 0.06, O.exit.z + (O.exit.dir || -1) * k * k * 1.4); v.rotation.y = (O.exit.dir || -1) > 0 ? Math.PI : 0; }
 }
 function opLeaveCam() { const O = game.op, v = O.vOut; camera.position.set(O.exit.x + 8, 10.5, O.exit.z + 11); camera.lookAt(v.position.x, v.position.y + 1.6, v.position.z); return 58; }
 
@@ -235,7 +236,7 @@ function opShots() {
   const O = game.op, op = O.def, first = O.obj[0], look = (x, z, back, up) => ({ at: [[x, 1.5, z], [x, 1.5, z]], from: () => [x - back, up, z + back], to: () => [x - back * 0.55, up * 0.7, z + back * 0.62] });
   return [{ T: 5.5, ...look(0, 0, op.half[0] * 0.8, 34), h: `${op.n}, ${op.year}`, s: () => op.brief, tag: [] },
     { T: 4.6, ...look(first.x, first.z, 11, 11), h: 'The job', s: () => O.obj.filter((o) => !o.opt).map((o) => o.l).slice(0, 4).join('. ') + '.', tag: O.obj.slice(0, 4).map((o) => [o.tag, o.x, 3, o.z]) },
-    { T: 4.6, ...look(O.exit.x, O.exit.z, 11, 9), h: 'The way out', s: () => `${op.out.d} You go in with: ${ERA_KIT[op.era][2].toLowerCase()}.`, tag: [['WAY OUT', O.exit.x, 4, O.exit.z]] }];
+    { T: 4.6, ...look(O.exit.x, O.exit.z, 11, 9), h: 'The way out', s: () => `${O.exit.d} You go in with: ${ERA_KIT[op.era][2].toLowerCase()}.`, tag: [['WAY OUT', O.exit.x, 4, O.exit.z]] }];
 }
 // you take the tools of the time
 function eraLoad(load, era) {

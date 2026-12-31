@@ -19,7 +19,7 @@ function addPlayer(r) {
   const load = cleanLoad(r.load), c = new Char({ outfit: 'p' + r.slot, color: COLORS[r.slot], skin: SKINS[r.slot], face: r.slot, weapon: load.pri });
   const p = Object.assign(baseEnt('p', r.id, c), { name: r.name, slot: r.slot, color: COLORS[r.slot], load, wp: 'pri', sk: r.sk | 0, bot: !!r.bot, role: r.role, lean: r.lean, pid: r.pid, down: false, downT: 0, talk: 0, regen: 0, aboard: false, stats: newStats(), lit: false, stepD: 0, flowT: 0, flow: null, dis: 0, sus: 0, hid: -1, seen: 0, lastShot: 99 });
   p.pl = r.plates === 0 ? 0 : plateMax(p) >= 150 ? 150 : 100; c.thud = (q, v) => { if (v > 0.12) sfx('thud', q); }; const I = inOf(game.plan.in), sx = Math.cos(I.yaw), sz = -Math.sin(I.yaw);
-  p.pos.set(I.x + (r.slot - 1.5) * (curOp ? 1 : 1.6) * sx, 0, I.z + (r.slot - 1.5) * 1.6 * sz); p.yaw = p.tyaw = I.yaw; p.tpos.copy(p.pos); p.last.copy(p.pos); players.set(r.id, p); if (r.id === net.id) me = p; if (!game.vs && I.dis) { p.dis = 1; c.setOutfit('grunt'); } p.sh = 0; return p;
+  p.pos.set(I.x + (r.slot - 1.5) * (curOp ? 1 : 1.6) * sx, 0, I.z + (r.slot - 1.5) * 1.6 * sz); p.yaw = p.tyaw = I.yaw; p.tpos.copy(p.pos); p.last.copy(p.pos); players.set(r.id, p); if (r.id === net.id) me = p; if (!game.vs && I.dis) { p.dis = I.dis; c.setOutfit(I.dis === 2 ? 'officer' : 'grunt'); if (I.dis === 2) game.key = true; } p.sh = 0; p.start = curOp && I.kind === 'walk' ? p.pos.clone() : null; return p;
 }
 function removePlayer(id) { const p = players.get(id); if (!p) return; p.char.dispose(); players.delete(id); }
 function addGuard(plan) {
@@ -45,7 +45,7 @@ function clearMission(to = 'camp') {
   Object.assign(game, { on: true, phase: 'brief', T: 0, alert: 0, heat: 0, siren: false, sirenT: 0, quiet: 0, tow: [0, 0, 0, 0], huts: [0, 0, 0, 0], saved: 0, fl: {}, leaveBy: null, flyN: game.plan.tool === 'radio' ? 2 : 1, flyT: 0, intro: null, loud: 0, sirDone: 0, failS: null, bossN: 0, slowT: 0, waveT: 0, wave: 0, bar: 0, leaveT: 0, zoneT: 0, failT: 0, power: 1, cut: 0, spotted: 0, found: 0, shots: 0, key: false, hot: false, search: null, briefT: 0, everSiren: false, contactT: 99, sirT: 0, clueT: 0, noiseT: 0 }); dangerT = -9; buildNav();
 }
 function startMission(m) {
-  if (m.v) return startVersus(m); game.vs = null; game.diff = clamp(m.d | 0, 0, 3); const op = OPS.find((o) => o.id === m.o && !o.camp); game.plan = cleanPlan(m.n); if (op) game.plan.esc = null; game.esc = game.plan.esc; game.opId = op ? op.id : 'cabanatuan'; clearMission(op ? 'op:' + op.id : 'camp'); plane.userData.drop = 1;
+  if (m.v) return startVersus(m); game.vs = null; game.diff = clamp(m.d | 0, 0, 3); const op = OPS.find((o) => o.id === m.o && !o.camp); game.plan = cleanPlan(m.n); if (op) { game.plan.esc = null; game.plan.tool = 'none'; } game.prep = op ? m.x || null : null; game.esc = game.plan.esc; game.opId = op ? op.id : 'cabanatuan'; clearMission(op ? 'op:' + op.id : 'camp'); plane.userData.drop = 1;
   if (op) opBegin(op.id); for (const r of m.r) addPlayer(op ? { ...r, load: eraLoad(r.load, op.era) } : r); if (op) opPeople(); else { spawnGuards(); for (let i = 0; i < 13; i++) addPow(i); for (let i = 0; i < BIRDS.length; i++) addBird(i); } localReset(); hudReset();
 }
 

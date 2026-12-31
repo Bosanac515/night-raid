@@ -15,7 +15,9 @@ const busy = (g) => g.state === 'combat' || g.state === 'siren';
 
 // how fast this guard is noticing this player, per second
 function sight(g, p) {
-  if (p.hid >= 0 || p.out || inAir(p)) return 0; if (game.flyT > 0 && !busy(g)) return g.pos.distanceTo(p.pos) < 1.6 ? 0.8 : 0; const tower = g.plan.k === 'tower', alert = busy(g), range = (alert ? 44 : tower ? 36 : g.mood > 0 ? 30 : 25) * (0.8 + D().see * 0.2) * (game.power || alert || game.op ? 1 : 0.72), d = g.pos.distanceTo(p.pos); if (d > range) return 0;
+  if (p.hid >= 0 || p.out || inAir(p)) return 0;
+  // a story raid starts calm: whoever has not yet left the spot they arrived on, or fired, goes unnoticed unless a guard is right on them
+  if (p.start) { if (game.alert || p.lastShot < 5 || Math.hypot(p.pos.x - p.start.x, p.pos.z - p.start.z) > 3) p.start = null; else if (g.pos.distanceTo(p.pos) > 5) return 0; } if (game.flyT > 0 && !busy(g)) return g.pos.distanceTo(p.pos) < 1.6 ? 0.8 : 0; const tower = g.plan.k === 'tower', alert = busy(g), range = (alert ? 44 : tower ? 36 : g.mood > 0 ? 30 : 25) * (0.8 + D().see * 0.2) * (game.power || alert || game.op ? 1 : 0.72), d = g.pos.distanceTo(p.pos); if (d > range) return 0;
   const face = Math.cos(angDiff(g.yaw + (g.headYaw || 0), yawTo(g.pos, p.pos))); if (face < (alert ? -0.2 : 0.42) && d > 1.25 && !(tower && p.lit)) return 0;
   _eye.copy(g.pos); _eye.y += 1.3; _tg.copy(p.pos); _tg.y += p.rag ? 0.35 : p.crouch ? 0.8 : 1.3; if (!canSee(_eye, _tg)) { if (p.crouch || d > 14) return 0; _tg.y -= 0.7; if (!canSee(_eye, _tg)) return 0; }
   if (p.dis && !alert) { if (p.sus > 0 && d < 20) return 2.2; const sharp = g.type === 'officer' || (g.mood > 0 && d < 7) || (p.dis === 1 && p.speed > 5 && d < 9); if (!sharp || d > 9) return 0; return ((0.42 * (1 - d / 10)) / (hasSkill(p, 'actor') ? 2 : 1)) * (p.dis === 2 ? 0.45 : 1) * D().see; }

@@ -1,9 +1,13 @@
 // ===== Sound, all synthesised =====
 let AC = null, wet = null, crunch = null, master, musicBus, noiseBuf, volume = store.get('vol', 0.8);
+// Looking somewhere else (another tab or window) silences everything you hear, friends included. Your own mic carries on
+let hush = null;
+const quiet = (q) => { if (hush) hush.gain.value = q ? 0 : 1; };
+addEventListener('blur', () => quiet(true)); addEventListener('focus', () => quiet(document.hidden)); addEventListener('pointerdown', () => quiet(false), true); document.addEventListener('visibilitychange', () => quiet(document.hidden || !document.hasFocus()));
 function audioOn() {
   if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
   try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-  master = AC.createGain(); master.gain.value = volume; const cmp = AC.createDynamicsCompressor(); cmp.threshold.value = -16; cmp.ratio.value = 5; cmp.attack.value = 0.002; cmp.release.value = 0.16; master.connect(cmp); cmp.connect(AC.destination);
+  master = AC.createGain(); master.gain.value = volume; const cmp = AC.createDynamicsCompressor(); cmp.threshold.value = -16; cmp.ratio.value = 5; cmp.attack.value = 0.002; cmp.release.value = 0.16; master.connect(cmp); hush = AC.createGain(); hush.gain.value = document.hidden ? 0 : 1; cmp.connect(hush); hush.connect(AC.destination);
   // one shared room for everything: a short slap off nearby walls, then a long soft valley echo
   { const n = (AC.sampleRate * 2.6) | 0, ir = AC.createBuffer(2, n, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const t = i / AC.sampleRate, k = Math.exp(-t * 3.4) * 0.5 + (t > 0.09 && t < 0.13 ? 0.5 : 0) + (t > 0.24 + c * 0.02 && t < 0.3 ? 0.3 : 0) + (t > 0.52 && t < 0.6 ? 0.14 : 0), r = Math.random() * 2 - 1; lp += (r - lp) * clamp(0.75 - t * 0.4, 0.12, 1); d[i] = lp * k * (t < 0.012 ? 0 : 1); } } const cv = AC.createConvolver(); cv.buffer = ir; wet = AC.createGain(); wet.gain.value = 0.55; wet.connect(cv); cv.connect(master); }
   { const n = 512, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(x * 2.6); } crunch = c; }

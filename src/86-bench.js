@@ -13,6 +13,24 @@ function drawPlan() {
 }
 function matesPick(id) { $(id).replaceChildren(...[0, 1, 2, 3].map((n) => btn(prof.mateN === n ? 'on' : '', () => { prof.mateN = n; sfx('tick'); changed(); drawPlay(); if (net.phase === 'lobby') onLobby(); }, el('b', '', n ? String(n) : 'None')))); }
 
+// ---- the same board for the story raids, with each map's own ways in and out
+function opPicture(A) { const [hw, hd] = A.half, L2 = LAND[A.op.land]; return (A.pic ||= mapImage(A.solids, { x0: -hw, x1: hw, z0: -hd, z1: hd }, (c, list) => { c.fillStyle = '#26205a'; c.fillRect(-hw - 14, -hd - 14, hw * 2 + 28, hd * 2 + 28); c.fillStyle = L2.a[0]; c.fillRect(-hw, -hd, hw * 2, hd * 2); for (const r of A.M.paints) { c.fillStyle = r[4][0]; c.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); } for (const s of list) { if (s.y1 < 0.5 || s.y0 > 1.4 || s.x1 - s.x0 > hw * 1.9 || s.z1 - s.z0 > hd * 1.9 || s.x0 >= hw || s.x1 <= -hw || s.z0 >= hd || s.z1 <= -hd) continue; c.fillStyle = s.y1 > 1.6 ? '#fff3cf' : '#ffc98a'; c.fillRect(s.x0, s.z0, s.x1 - s.x0, s.z1 - s.z0); } })); }
+let opTab = 'in';
+function drawOpPlan() {
+  const o = opNow(), A = opArena(o.id), S = opSpots(A), P = prepSaved(o.id), again = () => { sfx('tick'); changed(); drawOpPlan(); }, c = $('pMap'), g = c.getContext('2d');
+  $('pTabs').replaceChildren(...[['in', 'Way in'], ['out', 'Way out'], ['kit', 'Smuggle in'], ['mast', `Mastery ${mastery(o.id)}/5`]].map(([k, n]) => btn(opTab === k ? 'on' : '', () => { opTab = k; sfx('page'); drawOpPlan(); }, el('b', '', n))));
+  const I = S.ins.find((q) => q.id === P.in), E = S.outs.find((q) => q.id === P.out); $('pSum').replaceChildren(...[['In', I.n], ['Out', E.n], ['Extra', OP_KITS.find((q) => q.id === P.kit).n]].map(([a, b]) => { const d = el('span'); d.append(el('i', '', a), el('b', '', b)); return d; }));
+  const card = (k, q) => { const ok = prepOpen(o.id, q); return btn((P[k] === q.id ? 'on' : '') + (ok ? '' : ' lock'), () => { if (!ok) { sfx('dry'); return; } prepChoose(o.id, k, q.id); again(); }, el('b', '', q.n), el('span', '', ok ? q.d : `Mastery ${q.need}`)); };
+  if (opTab === 'mast') { const got = featsDone(o.id); $('pOpts').replaceChildren(...opFeats(o).map(([k, n]) => { const d = el('div', 'esc' + (got[k] ? ' on' : '')); d.append(el('b', '', `${got[k] ? '★' : '☆'} ${n}`)); return d; })); } else $('pOpts').replaceChildren(...(opTab === 'in' ? S.ins : opTab === 'out' ? S.outs : OP_KITS).map((q) => card(opTab, q)));
+  const m = opPicture(A), k = Math.min(c.width / m.w, c.height / m.h), ox = (c.width - m.w * k) / 2, oy = (c.height - m.h * k) / 2, at = (x, z) => [ox + (x - m.x) * k, oy + (z - m.z) * k];
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#26205a'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false; g.drawImage(m.c, ox, oy, m.w * k, m.h * k);
+  const dot = (q, r, col, label) => { const [x, y] = at(q.x, q.z); g.fillStyle = '#1a1440'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(x, y, r - 2.2, 0, TAU); g.fill(); if (label) { g.fillStyle = '#1a1440'; g.font = '900 8px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, x, y); } };
+  for (const j of A.M.obj) if (!j.opt) dot(j, 7, '#ffc21a');
+  for (const [list, key, col] of [[S.ins, 'in', '#18c3f2'], [S.outs, 'out', '#7be03a']]) for (const q of list) if (P[key] !== q.id) dot(q, 6.5, prepOpen(o.id, q) ? col : '#b9b2cf');
+  dot(I, 12, '#18c3f2', 'IN'); dot(E, 12, '#7be03a', 'OUT');
+  c.onclick = (ev) => { const r = c.getBoundingClientRect(), x = ((ev.clientX - r.left) / r.width) * c.width, y = ((ev.clientY - r.top) / r.height) * c.height; let best = null, bd = 26; for (const [list, key] of [[S.ins, 'in'], [S.outs, 'out']]) for (const q of list) { const a = at(q.x, q.z), d = Math.hypot(a[0] - x, a[1] - y); if (d < bd) { bd = d; best = [key, q]; } } if (best) { opTab = best[0]; if (prepOpen(o.id, best[1])) prepChoose(o.id, best[0], best[1].id); else sfx('dry'); again(); } };
+}
+
 // ---- career: every level and what it hands you
 function drawCareer() {
   const lv = level(), t = $('track'), need = lv >= MAXLV ? 0 : xpAt(lv + 1) - prof.xp; $('cHead').replaceChildren(el('b', '', `Level ${lv}`), el('span', '', lv >= MAXLV ? 'Top of the ladder. Nice view' : `${need.toLocaleString('en-US')} XP to level ${lv + 1}`), el('em', '', money(prof.cash))); $('cBar').style.width = lvFill() * 100 + '%'; const out = []; let era = 0;
