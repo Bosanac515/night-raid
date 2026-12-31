@@ -6,11 +6,15 @@ A co-op raid game that runs in the browser, for friends.
 
 1. Cloudflare dashboard → Workers & Pages → Create → Import a repository → `night-raid`.
    Leave the build command empty. The deploy command is `npx wrangler deploy`.
-2. In the new Worker: Settings → Variables and Secrets → Add → type **Secret**,
-   name `SQUAD_WORD`, value = the word your friends type to get in.
+2. In the new Worker: Settings → Variables and Secrets → Add → type **Secret**. Add two:
+   - `HOST_WORD`: yours alone. Only someone who typed this can start an online game.
+   - `SQUAD_WORD`: what your friends type. They can join your games, not start their own.
+   Make them different. Without `HOST_WORD`, nobody can host.
+   Leave preview builds off, and don't turn on the Worker's one-click Cloudflare Access:
+   it blocks the WebSocket the game plays over.
 3. Open https://raid.bosatek.com
 
-Never put the word in this repo. Every push to `main` updates the game.
+Never put either word in this repo. Every push to `main` updates the game.
 
 ## Change the game
 

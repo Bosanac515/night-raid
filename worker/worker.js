@@ -1,10 +1,11 @@
 // Night Raid online: serves the game to people who know the word, and passes messages between players in a room.
+// Two words: SQUAD_WORD lets friends in to play and join. HOST_WORD is the owner's alone and is the only one that can open a room.
 // One room = one Durable Object. It keeps nothing: when everybody leaves, the room is gone.
 import { DurableObject } from 'cloudflare:workers';
 
-const enc = new TextEncoder(), CODE = /^[A-Z]{4}$/, MAX_PLAYERS = 8, MAX_BYTES = 131072, WEEK = 60 * 60 * 24 * 60;
+const enc = new TextEncoder(), CODE = /^[A-Z]{4}$/, MAX_PLAYERS = 8, MAX_BYTES = 131072, KEEP = 60 * 60 * 24 * 60;
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
-async function passFor(word) { const k = await crypto.subtle.importKey('raw', enc.encode(word), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return hex(await crypto.subtle.sign('HMAC', k, enc.encode('night-raid-friends-v1'))); }
+async function passFor(word, salt = 'night-raid-friends-v1') { const k = await crypto.subtle.importKey('raw', enc.encode(word), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return hex(await crypto.subtle.sign('HMAC', k, enc.encode(salt))); }
 const same = async (a, b) => { const [x, y] = await Promise.all([a, b].map((s) => crypto.subtle.digest('SHA-256', enc.encode(s)))); return crypto.subtle.timingSafeEqual(x, y); };
 const tidy = (s) => String(s || '').trim().toLowerCase().slice(0, 60);
 const cookie = (req) => /(?:^|;\s*)nr=([0-9a-f]{64})/.exec(req.headers.get('Cookie') || '')?.[1] || '';
@@ -14,16 +15,22 @@ const door = (note = '', status = 200) => new Response(`<!DOCTYPE html><html lan
 export default {
   async fetch(req, env) {
     const url = new URL(req.url); if (!env.SQUAD_WORD) return new Response('Night Raid is not set up yet: the friends word is missing.', { status: 503 }); const pass = await passFor(tidy(env.SQUAD_WORD));
+    // no HOST_WORD, or one that is the same as the friends word, means nobody can host: it fails shut, never open
+    const bossWord = tidy(env.HOST_WORD), boss = bossWord && bossWord !== tidy(env.SQUAD_WORD) ? await passFor(bossWord, 'night-raid-host-v1') : null;
     if (url.pathname === '/in' && req.method === 'POST') {
       if (Number(req.headers.get('Content-Length') || 0) > 2000) return door('That is not a word.', 400); if (env.TRIES) { const { success } = await env.TRIES.limit({ key: req.headers.get('CF-Connecting-IP') || 'x' }); if (!success) return door('Too many tries. Wait a minute.', 429); }
-      const w = tidy((await req.formData()).get('word')); if (!(await same(await passFor(w || ' '), pass))) return door('Nope. Ask whoever invited you.', 401);
-      const code = /[?&]c=([A-Z]{4})/.exec(req.headers.get('Referer') || '')?.[1]; return new Response(null, { status: 303, headers: { Location: code ? `/#${code}` : '/', 'Set-Cookie': `nr=${pass}; Path=/; Max-Age=${WEEK}; HttpOnly; SameSite=Lax${url.protocol === 'https:' ? '; Secure' : ''}` } });
+      const w = tidy((await req.formData()).get('word')); const mine = !!boss && (await same(await passFor(w || ' ', 'night-raid-host-v1'), boss));
+      if (!mine && !(await same(await passFor(w || ' '), pass))) return door('Nope. Ask whoever invited you.', 401);
+      const code = /[?&]c=([A-Z]{4})/.exec(req.headers.get('Referer') || '')?.[1]; return new Response(null, { status: 303, headers: { Location: code ? `/#${code}` : '/', 'Set-Cookie': `nr=${mine ? boss : pass}; Path=/; Max-Age=${KEEP}; HttpOnly; SameSite=Lax${url.protocol === 'https:' ? '; Secure' : ''}` } });
     }
-    if (!(await same(cookie(req), pass))) return url.pathname.startsWith('/room') || url.pathname === '/hello' ? new Response('Friends only', { status: 401 }) : door();
-    if (url.pathname === '/hello') return Response.json({ night: 1 }, { headers: { 'Cache-Control': 'no-store' } });
+    if (url.pathname === '/out') return new Response(null, { status: 303, headers: { Location: '/', 'Set-Cookie': 'nr=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax' } });
+    const owner = !!boss && (await same(cookie(req), boss));
+    if (!owner && !(await same(cookie(req), pass))) return url.pathname.startsWith('/room') || url.pathname === '/hello' ? new Response('Friends only', { status: 401 }) : door();
+    if (url.pathname === '/hello') return Response.json({ night: 1, host: owner }, { headers: { 'Cache-Control': 'no-store' } });
     const m = /^\/room\/([A-Z]{4})$/.exec(url.pathname);
     if (m) {
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected a game', { status: 426 }); const o = req.headers.get('Origin'); if (o && new URL(o).host !== url.host) return new Response('Wrong place', { status: 403 });
+      if (url.searchParams.get('as') === 'host' && !owner) return new Response('Only the owner can start a game', { status: 403 });
       return env.ROOMS.getByName(m[1]).fetch(req);
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('No', { status: 405 }); const r = await env.ASSETS.fetch(req), h = new Headers(r.headers); h.set('Cache-Control', 'private, no-cache'); h.set('X-Robots-Tag', 'noindex'); return new Response(r.body, { status: r.status, headers: h });

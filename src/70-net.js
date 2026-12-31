@@ -4,7 +4,7 @@ const PEER_OPTS = Q.get('peer') ? { host: Q.get('peer').split(':')[0], port: +Q.
 const PEER_JS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
 const roomId = (c) => 'night-raid-v4-' + c;
 // ===== Our own room server, used when the game is opened from it. It speaks the same few words as PeerJS, so the rest of the game cannot tell them apart =====
-let ownServer = false; if (/^http/.test(location.protocol) && !IN_ARTIFACT) fetch('hello', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { ownServer = j?.night === 1; if (ownServer) document.body.classList.add('own'); }).catch(() => {});
+let ownServer = false; if (/^http/.test(location.protocol) && !IN_ARTIFACT) fetch('hello', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { ownServer = j?.night === 1; if (ownServer) { document.body.classList.add('own'); document.body.classList.toggle('guest', !j.host); } }).catch(() => {});
 const ICE = { iceServers: Q.has('noice') ? [] : [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] };
 class Ears { constructor() { this.h = {}; } on(k, f) { (this.h[k] ||= []).push(f); return this; } emit(k, ...a) { for (const f of this.h[k] || []) f(...a); } }
 class RoomLink extends Ears {   // one player as seen by another
