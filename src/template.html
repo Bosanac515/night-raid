@@ -123,6 +123,12 @@ kbd{font:400 13px/1 var(--fat);display:inline-block;background:#fff;color:var(--
 .arr{position:absolute;bottom:168px;width:46px;height:46px;border-radius:50%;border:3px solid var(--navy);background:#fff;font:400 28px/1 var(--fat);box-shadow:0 4px 0 var(--navy);cursor:pointer}#stL{right:74px}#stR{right:18px}
 @media (max-width:900px){#globe{left:50%;top:30%;width:min(40vh,92vw);height:min(40vh,92vw)}#stHead{display:none}#stInfo{left:10px;right:10px;width:auto;top:46%;bottom:158px}#stRail{padding:12px 46% 12px 12px}#stRail button{width:124px;min-height:112px}.arr{display:none}}
 @media (max-height:520px){#stBtns{grid-template-columns:1fr 1fr}#stGo,#stPick{min-height:38px!important;font-size:14px!important;margin:0}#globe{left:68%;top:38%;width:56vh;height:56vh}#stHead{display:none}#stInfo{top:52px;bottom:104px;width:46vw;left:10px}#stRail{padding:10px 40% 10px 10px}#stRail button{min-height:84px}#stRail button span{display:none}.arr{display:none}}
+/* see-through menu cards so the squad stays in view */
+#tab-play .card,#lobby>.card{background:rgba(255,246,220,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+body:not(.planning) #plan{display:none}
+#storyBtn,#planBtn{flex:1;min-width:0}
+@media(min-width:901px){#tab-play>.card:first-child{width:350px}#tab-play #pDesc,#tab-play #diffD{font-size:12px;margin:0}#tab-play .big{font-size:17px!important;white-space:nowrap;min-height:44px!important}#tab-play #diffs{gap:4px;flex-wrap:nowrap}#tab-play #diffs button{padding:2px 7px;flex:1 1 auto}#tab-play #diffs b{font-size:14px}#tab-play #pName{font-size:23px!important}#tab-play .card input,#tab-play .card button{min-height:32px!important;height:auto}#tab-play .card .big{min-height:44px!important}}
+@media(max-width:520px){#lv{position:absolute;top:10px;right:10px;margin:0}}
 </style>
 </head>
 <body data-screen="load">
@@ -134,7 +140,7 @@ kbd{font:400 13px/1 var(--fat);display:inline-block;background:#fff;color:var(--
     <div id="tabs"><button data-t="play">Play</button><button data-t="story">Story</button><button data-t="gear">Gunsmith</button><button data-t="career">Career</button><button data-t="skills">Skills</button><button data-t="squad">Squad</button><button data-t="chal">Challenges</button><button data-t="set">Settings</button></div>
     <div id="lv" class="card"><i id="lvN"></i><div><u><b id="lvF"></b></u><span id="ptN" style="font-size:13px"></span></div></div></div>
   <div id="tab-play" class="tab"><div class="card">
-      <div id="kinds" class="pills two"></div><div><h2 id="pName" style="font-size:27px"></h2><p id="pDesc" class="note"></p><button id="storyBtn" class="alt" style="margin-top:6px">Choose mission on the story map</button></div>
+      <div id="kinds" class="pills two"></div><div><h2 id="pName" style="font-size:27px"></h2><p id="pDesc" class="note"></p><div class="row" style="margin-top:6px"><button id="storyBtn" class="alt">Story map</button><button id="planBtn" class="alt">Plan map</button></div></div>
       <label for="name" class="k">Your name<input id="name" type="text" maxlength="14" placeholder="Rookie" autocomplete="off"></label>
       <div id="pVs" class="grp" hidden><div><p class="k">Mode</p><div id="vModes" class="pills"></div><p id="vModeD" class="note"></p></div><div><p class="k">Map</p><div id="vMaps" class="pills"></div><p id="vMapD" class="note"></p></div><div><p class="k">Twist</p><div id="vTwist" class="pills"></div></div><div><p class="k">Match length</p><div id="vLen" class="pills"></div><p id="vLenD" class="note"></p></div><label class="row" style="align-items:center"><span class="k" id="vBotsN" style="flex:none;width:58px"></span><input id="vBots" type="range" min="0" max="7" step="1" aria-label="Number of bots"></label></div>
       <div><p class="k" id="diffK">Difficulty</p><div id="diffs" class="pills"></div><p id="diffD" class="note"></p></div>
