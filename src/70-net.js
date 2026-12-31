@@ -166,6 +166,34 @@ function netStep(dt) {
   if (isHost()) netCast(snapshot()); else netSend({ t: 'me', p: [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r2(me.yaw), r2(me.pitch)], f: (me.crouch ? 1 : 0) | (me.sprint ? 2 : 0) | (me.air ? 4 : 0) | (me.ads ? 8 : 0) | (me.rag ? 16 : 0) | (me.climb ? 64 : 0) | (me.slide ? 256 : 0) | (me.dive ? 512 : 0) | (me.shUp ? 1024 : 0) | (me.radio ? 2048 : 0), v: r2(voice.level), w: WPS.indexOf(me.wp), a: Math.max(0, PACT.indexOf(me.act || (L.mant ? 'vault' : ''))), r: r2(me.rel || 0) });
 }
 
+// ===== Which microphone. Left alone it follows the computer's default; picking one in Settings or the pause menu sticks =====
+const micAudio = (id) => ({ echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(id ? { deviceId: { exact: id } } : {}) });
+async function openMic() { const id = store.get('mic', ''); try { return await navigator.mediaDevices.getUserMedia({ audio: micAudio(id) }); } catch (e) { if (!id) throw e; return navigator.mediaDevices.getUserMedia({ audio: micAudio('') }); } }
+async function drawMics() {
+  let all = []; try { all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications'); } catch { /* no list to show */ }
+  const want = store.get('mic', ''), list = [['', 'Computer’s default microphone'], ...all.map((d, i) => [d.deviceId, d.label || `Microphone ${i + 1}`])];
+  if (want && !list.some(([id]) => id === want)) list.push([want, all.length ? 'Your chosen mic is unplugged: using the default' : 'Your chosen mic']);
+  for (const el of document.querySelectorAll('.micpick')) { el.replaceChildren(...list.map(([id, n]) => new Option(n, id))); el.value = want; }
+}
+// talk for four seconds, watch the bar, then hear it back. Nothing of this goes to friends
+let micTrial = null;
+async function micTest() {
+  if (micTrial) return micTrial.end?.(true);
+  const say = (t) => { for (const e of document.querySelectorAll('.micsay')) e.textContent = t; }, fill = (v) => { for (const e of document.querySelectorAll('.micbar i')) e.style.width = `${v * 100}%`; }, label = (t) => { for (const e of document.querySelectorAll('.mictest')) e.textContent = t; };
+  if (!navigator.mediaDevices?.getUserMedia) return say('No microphone available here.');
+  const trial = (micTrial = {}); audioOn(); say('Allow the microphone if your browser asks.');
+  let st; try { st = await openMic(); } catch { micTrial = null; return say('Could not open a microphone. Check it is plugged in and allowed for this site.'); }
+  drawMics(); const src = AC.createMediaStreamSource(st), an = AC.createAnalyser(), buf = new Float32Array((an.fftSize = 512)), parts = []; src.connect(an); let loud = 0;
+  const rec = window.MediaRecorder ? new MediaRecorder(st) : null; if (rec) { rec.ondataavailable = (e) => parts.push(e.data); rec.start(); }
+  const tick = setInterval(() => { an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; const v = clamp(Math.sqrt(s / buf.length) * 5.5 - 0.04, 0, 1); loud = Math.max(loud, v); fill(v); }, 50), stop = setTimeout(() => trial.end(), 4000);
+  label('Stop'); say(`Talk now: ${st.getAudioTracks()[0].label || 'your microphone'}`);
+  trial.end = (quit) => {
+    clearInterval(tick); clearTimeout(stop); fill(0); label('Test mic'); micTrial = null;
+    const done = () => { st.getTracks().forEach((t) => t.stop()); src.disconnect(); if (quit) return say(''); if (loud < 0.06) return say('Heard nothing. Pick another microphone, or check this one is not muted.'); if (!parts.length) return say('Your mic is working.'); const a = new Audio(URL.createObjectURL(new Blob(parts, { type: parts[0].type }))); a.onended = () => { URL.revokeObjectURL(a.src); say('Your mic is working.'); }; say('Playing it back. That is your mic.'); a.play().catch(() => say('Your mic is working.')); };
+    if (rec) { rec.onstop = done; rec.stop(); } else done();
+  };
+}
+
 // ===== Proximity voice: you hear friends from where they stand, and so do the guards =====
 const voice = {
   level: 0, on: false, held: false, dest: null, an: null, buf: null, peers: new Map(),
@@ -173,8 +201,14 @@ const voice = {
   async toggle() {
     if (this.stream) { this.on = !this.on; this.apply(); micUI(); return; }
     this.out(); if (!navigator.mediaDevices?.getUserMedia) { toast('No microphone available here. Press B to shout instead.'); return; }
-    try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch { toast('Microphone is off. Press B to shout instead.'); return; }
-    const s = AC.createMediaStreamSource(this.stream); this.gate = AC.createGain(); this.an = AC.createAnalyser(); this.an.fftSize = 512; this.buf = new Float32Array(512); s.connect(this.gate); this.gate.connect(this.dest); this.gate.connect(this.an); this.on = true; this.apply(); micUI(); toast('Mic on. Guards can hear you too.');
+    let st; try { st = await openMic(); } catch { toast('Microphone is off. Press B to shout instead.'); return; }
+    this.gate = AC.createGain(); this.an = AC.createAnalyser(); this.an.fftSize = 512; this.buf = new Float32Array(512); this.gate.connect(this.dest); this.gate.connect(this.an); this.on = true; this.plug(st); micUI(); drawMics(); toast('Mic on. Guards can hear you too.');
+  },
+  // friends keep hearing the same outgoing track, so a different mic can be slipped in underneath at any time
+  plug(st) { this.src?.disconnect(); this.stream?.getTracks().forEach((t) => t.stop()); this.stream = st; this.src = AC.createMediaStreamSource(st); this.src.connect(this.gate); this.apply(); const t = st.getAudioTracks()[0]; if (t) t.onended = () => this.swap(); },
+  async swap() {
+    if (!this.stream) return; const n = (this.swaps = (this.swaps || 0) + 1);
+    try { const st = await openMic(); if (n !== this.swaps) return st.getTracks().forEach((t) => t.stop()); this.plug(st); } catch { if (n !== this.swaps) return; this.src?.disconnect(); this.stream = null; this.on = false; micUI(); toast('Microphone is gone. Press B to shout instead.'); }
   },
   apply() { if (!this.stream) return; const open = this.on || this.held; this.gate.gain.value = open ? 1 : 0; this.stream.getAudioTracks().forEach((t) => (t.enabled = open)); },
   // the walkie-talkie: hold N and every friend hears you, however far off, out of the radio on their belt
