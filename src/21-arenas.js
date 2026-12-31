@@ -1,5 +1,5 @@
 // ===== Worlds. The camp is one; the arenas are small original maps for versus modes, built the first time they are played =====
-const campG = new THREE.Group(); for (const o of [...scene.children]) if (!_pre.has(o) && !o.userData.keep) campG.add(o); scene.add(campG);
+const campG = new THREE.Group(); for (const o of [...scene.children]) if (!_pre.has(o) && !o.userData.keep) campG.add(o); scene.add(campG); scene.add(plane);   // the plane also drops you into other places
 const campSolids = solids.slice(), CAMP_B = { ...BOUNDS }; let world = 'camp', arena = null; const arenaCache = {};
 const GOLD = '#ffc21a', PINK = '#ff7ad8', CREAM = '#fff3cf', SKYB = '#2fb4f5', MINT = '#5ee0b0', NAVY = '#2a2566';
 // small helper that draws and blocks at the same time
@@ -99,10 +99,10 @@ function buildArena(id) {
 function mapImage(list, b, paint) { const s = 4, c = document.createElement('canvas'), w = b.x1 - b.x0 + 24, h = b.z1 - b.z0 + 24; c.width = w * s; c.height = h * s; const g = c.getContext('2d'); g.scale(s, s); g.translate(-b.x0 + 12, -b.z0 + 12); paint(g, list); return { c, x: b.x0 - 12, z: b.z0 - 12, w, h }; }
 let mapPic = null, mapDirty = true;
 function setWorld(id) {
-  if (world === id) return; const cur = world === 'camp' ? campG : arenaCache[world]?.g; if (cur) cur.visible = false; world = id; mapDirty = true;
+  if (world === id) return; const cur = world === 'camp' ? campG : arenaCache[world]?.g; if (cur) cur.visible = false; world = id; mapDirty = true; const away = id.startsWith('op:'); campAway(away);
   if (id === 'camp') { arena = null; campG.visible = true; solids.length = 0; solids.push(...campSolids); Object.assign(BOUNDS, CAMP_B); }
-  else { arena = arenaCache[id] ||= buildArena(id); arena.g.visible = true; solids.length = 0; solids.push(...arena.solids); const [w, d] = arena.half; Object.assign(BOUNDS, { x0: -w + 0.4, x1: w - 0.4, z0: -d + 0.4, z1: d - 0.4 }); }
-  buildNav(); renderer.shadowMap.needsUpdate = true; try { renderer.compile(scene, camera); } catch { /* warm up only */ }
+  else { arena = arenaCache[id] ||= away ? buildOpWorld(id.slice(3)) : buildArena(id); arena.g.visible = true; solids.length = 0; solids.push(...arena.solids); const [w, d] = arena.half; Object.assign(BOUNDS, { x0: -w + 0.4, x1: w - 0.4, z0: -d + 0.4, z1: d - 0.4 }); }
+  setSky(away ? arena.op.sky : null); buildNav(); renderer.shadowMap.needsUpdate = true; try { renderer.compile(scene, camera); } catch { /* warm up only */ }
 }
 const inSlick = (x, z) => !!arena && arena.K.slicks.some((s) => x > s[0] && x < s[2] && z > s[1] && z < s[3]);
 // belts carry people; windmill blades launch them

@@ -91,8 +91,10 @@ const EXITS = [
 const TOOLS = {
   none: { n: 'Nothing extra', d: 'Travel light' }, cutters: { n: 'Wire cutters', d: 'Snip through any wire fence without a sound', lvl: 2 }, charge: { n: 'Breach charges', d: 'Two sticky charges. Small bang, big hole', lvl: 5 }, plates: { n: 'Plate carrier', d: 'Start with full armor and three spare plates', lvl: 4 }, keys: { n: 'Copied keys', d: 'Hut doors open in a moment', lvl: 10 }, radio: { n: 'Extra flyover', d: 'Call the distraction plane twice', lvl: 7 },
 };
-const inOf = (id) => INSERT.find((q) => q.id === id) || INSERT[0], outOf = (id) => EXITS.find((q) => q.id === id) || EXITS[0];
-const cleanPlan = (p) => ({ in: inOf(p?.in).id, out: outOf(p?.out).id, tool: Object.hasOwn(TOOLS, p?.tool) ? p.tool : 'none', esc: ESC.some((e) => e.id === p?.esc?.[0]) ? [p.esc[0], clamp(p.esc[1] | 0, 0, 2)] : null });
+let curOp = null;   // set while a raid away from the camp is running
+const campIn = (id) => INSERT.find((q) => q.id === id) || INSERT[0], campOut = (id) => EXITS.find((q) => q.id === id) || EXITS[0];
+const inOf = (id) => curOp?.ins || campIn(id), outOf = (id) => curOp?.exit || campOut(id);
+const cleanPlan = (p) => ({ in: campIn(p?.in).id, out: campOut(p?.out).id, tool: Object.hasOwn(TOOLS, p?.tool) ? p.tool : 'none', esc: ESC.some((e) => e.id === p?.esc?.[0]) ? [p.esc[0], clamp(p.esc[1] | 0, 0, 2)] : null });
 // ===== Escalations: the same target three times, each with one more thing wrong =====
 const ESC = [
   { id: 'cakes', n: 'The Pancake Problem', d: 'The commandant stole our cook\'s recipe book. The cook wants revenge, with a pan.', st: [
@@ -122,13 +124,13 @@ const CHALS = [
   ['actor', 'Borrowed clothes', 'Open a hut while wearing a guard uniform', '400 XP', (s) => s.disHut >= 1, 400], ['chef', 'Breakfast is served', 'Bonk five guards with the frying pan', 'Diner check paint', (s) => s.pan >= 5, 500],
   ['airmail', 'Air mail', 'Launch three guards with one explosion', 'Bubblegum paint', (s) => s.multi >= 3, 500], ['hats', 'Hat trick', 'Knock three helmets off with headshots', '300 XP', (s) => s.hats >= 3, 300],
   ['mute', 'Mute button', 'Cut both sirens before they go off', '500 XP', (s, m) => m.cut >= 2 && !m.siren, 500], ['duet', 'In harmony', 'Drop six guards with sync shots', '500 XP', (s) => s.sync >= 6, 500],
-  ['lights', 'Lights out', 'Shut down the generator', '250 XP', (s, m) => m.power === 0, 250], ['fast', 'Late for dinner', 'Finish the rescue in under fourteen minutes', '600 XP', (s, m) => m.win && !m.esc && m.T < 840, 600],
+  ['lights', 'Lights out', 'Shut down the generator', '250 XP', (s, m) => m.power === 0, 250], ['fast', 'Late for dinner', 'Finish the rescue in under fourteen minutes', '600 XP', (s, m) => m.win && !m.esc && (m.op || 'cabanatuan') === 'cabanatuan' && m.T < 840, 600],
   ['clean', 'Not a scratch', 'Finish without taking damage', '600 XP', (s, m) => m.win && !s.hurt, 600], ['buffet', 'Deli counter', 'Take down eight guards by hand in one mission', 'Hard Salami', (s) => s.bonk >= 8, 700],
   ['bird', 'Poultry in motion', 'Launch a chicken over ten metres', '200 XP', (s) => s.bird >= 10, 200], ['nofun', 'No guns allowed', 'Finish without firing a shot', '800 XP', (s, m) => m.win && !m.shots, 800],
   ['boiler', 'Pressure drop', 'Put a boiler suit to sleep', '500 XP', (s) => s.boss >= 1, 500], ['door', 'Door to door salesman', 'Block 300 damage with a boiler door', '400 XP', (s) => s.block >= 300, 400],
   ['split', 'Every man for himself', 'Leave by a different exit than the prisoners', '500 XP', (s, m) => m.win && s.alt >= 1, 500], ['vip', 'Captain on deck', 'Bring the Captain home', '500 XP', (s, m) => m.win && m.vip, 500],
   ['bang', 'Fire sale', 'Blow up the fuel dump', '400 XP', (s, m) => m.dump, 400], ['soft', 'Stuck the landing', 'Flare your parachute and land on your feet', '200 XP', (s) => s.flare >= 1, 200],
-  ['alone', 'Party of one', 'Finish the rescue with no squadmates', '1000 XP', (s, m) => m.win && !m.esc && m.n === 1, 1000], ['esc3', 'It got worse', 'Finish the last stage of any escalation', '1000 XP', (s, m) => m.win && m.esc?.[1] === 2, 1000],
+  ['alone', 'Party of one', 'Finish the rescue with no squadmates', '1000 XP', (s, m) => m.win && !m.esc && (m.op || 'cabanatuan') === 'cabanatuan' && m.n === 1, 1000], ['esc3', 'It got worse', 'Finish the last stage of any escalation', '1000 XP', (s, m) => m.win && m.esc?.[1] === 2, 1000],
   ['hard', 'Hard boiled', 'Finish on Hardened or Ghost', 'Skeleton paint', (s, m) => m.win && m.diff >= 2, 1000], ['master', 'The perfect raid', 'Get the GHOST rating on Hardened or Ghost', 'Solid gold paint', (s, m) => m.win && !m.esc && m.diff >= 2 && !m.spotted && !m.siren && !m.found, 2500],
 ];
 
@@ -138,7 +140,7 @@ const LOAD0 = [
   { n: 'Loud', pri: { w: 'garand', p: defParts() }, sec: { w: 'colt', p: defParts() }, mel: 'pan', leth: 'dynamite', tact: 'smoke' },
   { n: 'Close up', pri: { w: 'garand', p: defParts() }, sec: { w: 'colt', p: defParts() }, mel: 'pan', leth: 'pine', tact: 'can' },
 ];
-const prof = Object.assign({ xp: 0, cash: 600, own: {}, mateN: 3, plan: { in: 'drop', out: 'truck', tool: 'none', esc: null }, escP: {}, hints: true, sk: 0, loads: LOAD0, cur: 0, diff: 1, ins: 0, play: 'mission', vs: { mode: 'ffa', map: 'market', twist: 'none', bots: 5 }, mates: [{ role: 'assault', lean: 'stick' }, { role: 'breacher', lean: 'task' }, { role: 'medic', lean: 'watch' }], chal: {}, all: false, best: {}, runs: 0 }, store.get('profile', { xp: store.get('xp', 0) }));
+const prof = Object.assign({ xp: 0, cash: 600, own: {}, mateN: 3, plan: { in: 'drop', out: 'truck', tool: 'none', esc: null }, escP: {}, hints: true, sk: 0, loads: LOAD0, cur: 0, diff: 1, ins: 0, play: 'mission', op: 'makin', ops: {}, vs: { mode: 'ffa', map: 'market', twist: 'none', bots: 5 }, mates: [{ role: 'assault', lean: 'stick' }, { role: 'breacher', lean: 'task' }, { role: 'medic', lean: 'watch' }], chal: {}, all: false, best: {}, runs: 0 }, store.get('profile', { xp: store.get('xp', 0) }));
 prof.loads = LOAD0.map((d, i) => cleanLoad({ ...d, ...(prof.loads?.[i] || {}) })); prof.mates = MATES.map((_, i) => ({ role: ROLES[prof.mates?.[i]?.role] ? prof.mates[i].role : 'assault', lean: LEANS[prof.mates?.[i]?.lean] ? prof.mates[i].lean : 'stick' }));
 const saveProf = () => store.set('profile', prof);
 const MAXLV = 30, needXp = (l) => 1400 + l * 260, xpAt = (l) => { let s = 0; for (let i = 1; i < l; i++) s += needXp(i); return s; }, levelOf = (xp) => { let l = 1; while (l < MAXLV && xp >= xpAt(l + 1)) l++; return l; }, level = () => levelOf(prof.xp), lvFill = () => { const l = level(); return l >= MAXLV ? 1 : clamp((prof.xp - xpAt(l)) / needXp(l)); };

@@ -10,23 +10,33 @@ const TWISTS = { none: { n: 'None', d: 'Just the basics' }, big: { n: 'Big heads
 const LADDER = ['colt', 'carbine', 'thompson', 'garand', 'trench', 'm16', 'thumper', 'mp5', 'm60', 'dmr', 'pan', 'salami'];
 const TEAMS = [['Team Pan', '#ffb81c'], ['Team Salami', '#ff5a8a']], RIVALS = ['Doug', 'Big Steve', 'Peaches', 'Gravy', 'Aunt Carol', 'Pickle', 'Lil Dave'];
 const VD = [{ react: 0.85, err: 0.2, turn: 4.4, head: 0.04, mv: 0.84, fire: 0.45, slide: 0.08 }, { react: 0.55, err: 0.125, turn: 6.4, head: 0.1, mv: 0.94, fire: 0.65, slide: 0.24 }, { react: 0.33, err: 0.068, turn: 9.5, head: 0.2, mv: 1, fire: 0.92, slide: 0.42 }, { react: 0.2, err: 0.038, turn: 14, head: 0.32, mv: 1.05, fire: 1.1, slide: 0.6 }];
-const vsM = () => MODES[game.vs.mode], isFoe = (a, b) => a !== b && (!vsM().teams || a.team !== b.team), inPlay = (p) => !p.down && !p.out && !p.rag;
-const cleanVs = (v) => ({ mode: MODES[v?.mode] ? v.mode : 'ffa', map: ARENAS[v?.map] ? v.map : 'market', twist: TWISTS[v?.twist] ? v.twist : 'none', bots: clamp(v?.bots ?? 5, 0, 7) | 0 });
+// how long a match runs: the clock, the score to reach, the lives and the gun ladder all stretch together
+const LENGTHS = { quick: { n: 'Quick', k: 0.5 }, std: { n: 'Normal', k: 1 }, long: { n: 'Long', k: 2 }, mara: { n: 'Marathon', k: 3 } };
+const ladderFor = (len) => (len === 'quick' ? ['colt', 'carbine', 'thompson', 'trench', 'm60', 'pan', 'salami'] : LADDER.flatMap((w) => (w === 'salami' ? [w] : Array(LENGTHS[len]?.k || 1).fill(w))));
+const RULES = {};
+function vsRules(v) {
+  const id = LENGTHS[v?.len] ? v.len : 'std', key = v.mode + id;
+  if (!RULES[key]) { const M = MODES[v.mode], k = LENGTHS[id].k; RULES[key] = { ...M, time: M.time * k, lim: v.mode === 'gun' ? ladderFor(id).length : Math.round(M.lim * k), lives: M.lives ? { quick: 2, std: 3, long: 5, mara: 7 }[id] : 0 }; }
+  return RULES[key];
+}
+const lengthText = (v) => { const R = vsRules(v); return `${R.time / 60 | 0} minutes at most, ` + (v.mode === 'bullet' ? `${R.lives} lives each` : v.mode === 'gun' ? `${R.lim} knockouts to finish` : `first to ${R.lim}`); };
+const vsM = () => vsRules(game.vs), isFoe = (a, b) => a !== b && (!vsM().teams || a.team !== b.team), inPlay = (p) => !p.down && !p.out && !p.rag;
+const cleanVs = (v) => ({ mode: MODES[v?.mode] ? v.mode : 'ffa', map: ARENAS[v?.map] ? v.map : 'market', twist: TWISTS[v?.twist] ? v.twist : 'none', len: LENGTHS[v?.len] ? v.len : 'std', bots: clamp(v?.bots ?? 5, 0, 7) | 0 });
 function vsRoster(r) {   // humans first, then rivals until the room is as full as you asked for
   const out = r.filter((q) => !q.bot), v = cleanVs(prof.vs), want = v.mode === 'duel' ? Math.max(2, out.length) : Math.min(8, out.length + v.bots), used = new Set(out.map((q) => q.slot)), g = Object.keys(WEAPONS).filter((w) => WEAPONS[w].slot === 'pri' && !WEAPONS[w].lob && (WEAPONS[w].lvl || 1) <= Math.max(5, level() + 3));
   for (let s = 0; s < 8 && out.length < want; s++) if (!used.has(s)) { const w = pick(g); out.push({ id: 'b' + s, slot: s, name: RIVALS[(s + 6) % 7], bot: 1, role: 'assault', lean: 'stick', sk: 0, load: cleanLoad({ pri: { w, p: { sight: w === 'springfield' ? 'scope' : 'irons', paint: pick(['olive', 'sky', 'brick', 'sand']) } } }) }); }
   return out;
 }
 function startVersus(m) {
-  const v = cleanVs(m.v); clearMission(v.map); game.vs = { ...v, pre: 3.4, left: MODES[v.mode].time, ts: [0, 0], over: 0, round: 0, queue: [], snack: 0, snackT: 6 }; Object.assign(game, { phase: 'play', T: 0, alert: 1, diff: clamp(m.d | 0, 0, 3) }); skyU.red.value = 0;
-  m.r.forEach((r, i) => { const p = addPlayer(r); p.team = MODES[v.mode].teams ? i % 2 : -1; if (MODES[v.mode].teams) { p.color = TEAMS[p.team][1]; p.char.dispose(); p.char = null; vsBody(p); } if (v.twist === 'big') p.char.headK = 1.65; Object.assign(p, { sc: 0, kn: 0, d: 0, lv: 0, lives: MODES[v.mode].lives || 0, out: false, prot: 0, streak: 0, br: null, spec: null }); });
+  const v = cleanVs(m.v); clearMission(v.map); game.vs = { ...v, pre: 3.4, left: vsRules(v).time, ts: [0, 0], over: 0, round: 0, queue: [], snack: 0, snackT: 6 }; Object.assign(game, { phase: 'play', T: 0, alert: 1, diff: clamp(m.d | 0, 0, 3) }); skyU.red.value = 0;
+  m.r.forEach((r, i) => { const p = addPlayer(r); p.team = MODES[v.mode].teams ? i % 2 : -1; if (MODES[v.mode].teams) { p.color = TEAMS[p.team][1]; p.char.dispose(); p.char = null; vsBody(p); } if (v.twist === 'big') p.char.headK = 1.65; Object.assign(p, { sc: 0, kn: 0, d: 0, lv: 0, lives: vsRules(v).lives || 0, out: false, prot: 0, streak: 0, br: null, spec: null }); });
   localReset(); hudReset(); if (isHost()) { if (v.mode === 'duel') { const l = [...players.values()]; game.vs.queue = l.slice(2).map((p) => p.id); l.forEach((p, i) => (p.out = i > 1)); vsDuelGun(); } for (const p of players.values()) vsSpawn(p, true); }
   vsArm(me); vsHudReset(); snackShow(false);
 }
 function vsBody(p) { const c = new Char({ outfit: 'p' + p.slot, color: p.color, skin: SKINS[p.slot], face: p.slot, weapon: p.load.pri }); c.thud = (q, v) => { if (v > 0.12) sfx('thud', q); }; if (game.vs?.twist === 'big') c.headK = 1.65; p.char = c; }
 const vsDuelGun = () => { const l = ['garand', 'carbine', 'thompson', 'grease', 'trench', 'springfield', 'bar', 'colt']; game.vs.gun = pick(l.filter((w) => w !== game.vs.gun)); };
 // what someone holds right now, decided by the mode
-function vsKit(p) { const v = game.vs, w = v.mode === 'gun' ? LADDER[Math.min(p.lv, LADDER.length - 1)] : v.mode === 'duel' ? v.gun : v.mode === 'bullet' ? 'colt' : null; return w; }
+function vsKit(p) { const v = game.vs, w = v.mode === 'gun' ? ladderFor(v.len)[Math.min(p.lv, ladderFor(v.len).length - 1)] : v.mode === 'duel' ? v.gun : v.mode === 'bullet' ? 'colt' : null; return w; }
 function vsSetGun(p, w) {
   if (w) { const s = WEAPONS[w].slot, l = cleanLoad(p.load); if (s === 'mel') l.mel = w; else l[s] = { w, p: { ...defParts(), sight: w === 'springfield' ? 'scope' : 'irons', paint: p.load.pri.p.paint } }; p.load = l; p.wp = s; p.only = s; } else { p.only = null; p.wp = 'pri'; } p._sg = null;
   if (p.bot) { const W = statOf(p); p.br && (p.br.am = W.mag || 0); }
@@ -60,7 +70,7 @@ function vsKill(p, by, how, from, dir, self) {
   if (by) {
     by.kn++; by.streak++; by.stats.ko++; if (melee) by.stats.bonk++; if (how === 'head') by.stats.hats++; by.hp = Math.min(VS_HP, by.hp + (v.mode === 'duel' ? 0 : 45)); if (!by.bot) tell(by.id, { t: 'vheal', hp: by.hp }); feed(who(by), ` ${melee ? (w === 'pan' ? 'panned' : w === 'salami' ? 'salamied' : 'bonked') : boomK ? 'launched' : how === 'head' ? 'dinged' : 'dropped'} `, who(p)); award(by, by.streak >= 5 ? 'ON FIRE x' + by.streak : by.streak >= 3 ? 'STREAK x' + by.streak : melee ? 'BONK' : how === 'head' ? 'DING' : boomK ? 'TO THE MOON' : 'KNOCKOUT', 50 + Math.min(100, (by.streak - 1) * 10));
     if (by.streak === 5) cast({ t: 'toast', s: `${by.name} is on fire` });
-    if (v.mode === 'gun') { if (melee && WEAPONS[LADDER[by.lv]].cls !== 'melee') { if (p.lv > 0) { p.lv--; p.sc = p.lv; feed(who(p), ' lost a weapon'); } } by.lv++; by.sc = by.lv; if (by.lv < LADDER.length) { vsSetGun(by, LADDER[by.lv]); cast({ t: 'vgun', i: by.id, w: LADDER[by.lv] }); } } else { by.sc++; if (M.teams) v.ts[by.team]++; } if (v.mode === 'bullet') { by.shots = Math.min(3, (by.shots || 0) + 1); cast({ t: 'vammo', i: by.id }); if (by.br) by.br.am++; }
+    if (v.mode === 'gun') { if (melee && WEAPONS[LADDER[by.lv]].cls !== 'melee') { if (p.lv > 0) { p.lv--; p.sc = p.lv; feed(who(p), ' lost a weapon'); } } by.lv++; by.sc = by.lv; const L2 = ladderFor(v.len); if (by.lv < L2.length) { vsSetGun(by, L2[by.lv]); cast({ t: 'vgun', i: by.id, w: L2[by.lv] }); } } else { by.sc++; if (M.teams) v.ts[by.team]++; } if (v.mode === 'bullet') { by.shots = Math.min(3, (by.shots || 0) + 1); cast({ t: 'vammo', i: by.id }); if (by.br) by.br.am++; }
   } else { feed(who(p), self ? ' launched themselves' : ' had an accident'); if (v.mode === 'ffa') p.sc = Math.max(0, p.sc - 1); }
   if (M.lives) { p.lives--; if (p.lives <= 0) { p.out = true; feed(who(p), ' is out'); } } cast({ t: 'vk', i: p.id, b: by?.id || 0, w: boomK ? 'dynamite' : w || 0 });
   if (v.mode === 'duel' && !v.next) v.next = { t: 2.6, lose: p.id }; vsCheck(by);
