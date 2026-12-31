@@ -36,3 +36,8 @@ Edit the files in `src/`, run `python3 build.py`, then commit `public/index.html
 - Versus matches can be Quick, Normal, Long or Marathon.
 - **M** turns on proximity chat: friends near you hear you, and so do guards.
 - Hold **N** for the walkie-talkie: friends hear you anywhere, and guards near them hear it too.
+
+## Staying inside the free allowance
+- In online games, browsers send the game straight to each other. The server only introduces them, and carries the game only for someone whose direct link fails.
+- The server counts what it uses each day and switches online play off at 98% of the free plan's allowance, until midnight UTC. Settings shows what is left.
+- The count covers this game only. Other projects on the same Cloudflare account share the same allowance.

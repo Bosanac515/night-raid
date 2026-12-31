@@ -10,10 +10,11 @@ function vsApply(m) {
   }
 }
 // everyone else is drawn a tenth of a second in the past, sliding between two known positions. No jitter, no rubber band
+let snapLag = 0.115;   // how far behind the newest news friends are drawn
 function pushSnap(e, x, y, z, yaw) { e.tpos.set(x, y, z); e.tyaw = yaw; const n = performance.now() / 1000, b = e.buf ||= []; const l = b[b.length - 1]; if (l && Math.hypot(l.x - x, l.z - z) > 4) b.length = 0; b.push({ t: n, x, y, z, w: l && b.length > 1 ? l.w + angDiff(l.w, yaw) : yaw }); if (b.length > 8) b.shift(); }
 function playSnap(e, dt) {
   const b = e.buf; if (!b || b.length < 2) { const k = e.pos.distanceTo(e.tpos) > 5 ? 1 : 1 - Math.exp(-13 * dt); e.pos.lerp(e.tpos, k); e.yaw = dampAng(e.yaw, e.tyaw, 14, dt); return; }
-  const t = performance.now() / 1000 - 0.115; let i = b.length - 1; while (i > 0 && b[i].t > t) i--; const a = b[i], c = b[i + 1]; if (!c) { const p = b[i - 1] || a, g = Math.max(0.03, a.t - p.t), o = clamp(t - a.t, 0, 0.12); e.pos.set(a.x + ((a.x - p.x) / g) * o, a.y, a.z + ((a.z - p.z) / g) * o); e.yaw = a.w; return; }
+  const t = performance.now() / 1000 - snapLag; let i = b.length - 1; while (i > 0 && b[i].t > t) i--; const a = b[i], c = b[i + 1]; if (!c) { const p = b[i - 1] || a, g = Math.max(0.03, a.t - p.t), o = clamp(t - a.t, 0, 0.12); e.pos.set(a.x + ((a.x - p.x) / g) * o, a.y, a.z + ((a.z - p.z) / g) * o); e.yaw = a.w; return; }
   const k = clamp((t - a.t) / Math.max(0.001, c.t - a.t)); const x = lerp(a.x, c.x, k), z = lerp(a.z, c.z, k), y = lerp(a.y, c.y, k); e.pos.set(x, y, z); e.yaw = a.w + (c.w - a.w) * k;
 }
 function vsJoin(r) { const v = game.vs, p = addPlayer(r); const n = [0, 0]; for (const q of players.values()) if (q !== p && q.team >= 0) n[q.team]++; p.team = MODES[v.mode].teams ? (r.team ?? (n[0] <= n[1] ? 0 : 1)) : -1; if (p.team >= 0) { p.color = TEAMS[p.team][1]; p.char.dispose(); vsBody(p); } if (v.twist === 'big') p.char.headK = 1.65; Object.assign(p, { sc: 0, kn: 0, d: 0, lv: 0, lives: vsRules(v).lives || 0, out: false, prot: 0, streak: 0, br: null }); if (isHost()) { if (v.mode === 'duel') { p.out = true; v.queue.push(p.id); } setTimeout(() => { if (game.vs === v && players.get(p.id) === p) vsSpawn(p); }, 120); } return p; }

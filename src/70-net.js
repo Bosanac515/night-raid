@@ -11,16 +11,24 @@ const onHttp = /^http/.test(location.protocol) && !IN_ARTIFACT; if (onHttp) docu
 function showOnline() {
   const b = document.body.classList; b.toggle('own', ownServer); b.toggle('locked', ownServer && !role); b.toggle('guest', ownServer && role === 'friend'); b.toggle('owner', role === 'owner');
   $('netBox').hidden = !ownServer; $('netState').textContent = role === 'owner' ? 'Online play is on. You can host and join.' : role ? 'Online play is on. You can join a friend’s game.' : 'Online play is off. Playing alone needs no key.';
-  $('netOn').hidden = !!role; $('netOff').hidden = !role; $('bansBox').hidden = role !== 'owner'; $('inviteNote').hidden = !(ownServer && !role && /^#[A-Za-z]{4}$/.test(location.hash));
+  $('netOn').hidden = !!role; $('netOff').hidden = !role; $('bansBox').hidden = role !== 'owner'; if (!role) $('useBox').hidden = true; $('inviteNote').hidden = !(ownServer && !role && /^#[A-Za-z]{4}$/.test(location.hash));
 }
 const ask = async (path, body) => { const r = await fetch(path, body === undefined ? { cache: 'no-store' } : { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let j = {}; try { j = await r.json(); } catch { /* no words with it */ } return { ok: r.ok, status: r.status, ...j }; };
+const resetAt = () => { const d = new Date(); d.setUTCHours(24, 0, 0, 0); return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+const spentText = () => `Online play is paused: today’s free allowance is nearly used up. It comes back at ${resetAt()}. Playing alone still works.`;
+async function drawUse() {
+  const box = $('useBox'); box.hidden = !role; if (!role) return; let u; try { u = await ask('usage'); } catch { u = null; }
+  if (!u?.ok) { $('useText').textContent = 'Could not load today’s usage.'; return; }
+  const left = Math.max(0, 100 - u.used * 100), shown = left > 99.9 && left < 100 ? '99.9' : left < 10 ? left.toFixed(1) : Math.floor(left); $('useFill').style.width = `${left}%`; $('useFill').classList.toggle('hot', left <= 20);
+  $('useText').textContent = u.stopped ? spentText() : `${shown}% left today. Online play stops when ${Math.round((1 - u.stop) * 100)}% is left. Resets at ${resetAt()}.`;
+}
 async function drawBans(list) {
   if (role !== 'owner') return; try { list ||= (await ask('bans')).bans; } catch { list = null; } const box = $('bans'); if (!list) { box.textContent = 'Could not load the list.'; return; } if (!list.length) { box.textContent = 'Nobody is banned.'; return; }
   box.replaceChildren(...list.map((q) => { const d = document.createElement('div'); d.className = 'row'; const t = document.createElement('span'); t.textContent = `${q.ip} · ${new Date(q.at).toLocaleDateString()}`; const u = document.createElement('button'); u.type = 'button'; u.className = 'alt'; u.textContent = 'Unban'; u.onclick = async () => { try { drawBans((await ask('unban', { ip: q.ip })).bans); } catch { box.textContent = 'Could not reach the server.'; } }; d.append(t, u); return d; }));
 }
 async function netUnlock() {
   const i = $('netKey'), m = $('netMsg'), word = i.value.trim(); if (!word) { m.textContent = 'Type the key first.'; return; } m.textContent = 'Checking…';
-  try { const r = await ask('unlock', { word }); if (r.ok) { role = r.role; store.set('online', 1); i.value = ''; m.textContent = ''; showOnline(); drawBans(); } else m.textContent = r.banned ? 'This connection is banned. Only the owner can lift it.' : `${r.error || 'That did not work.'}${r.left ? ` ${r.left} ${r.left === 1 ? 'try' : 'tries'} left before a ban.` : ''}`; } catch { m.textContent = 'Could not reach the server.'; }
+  try { const r = await ask('unlock', { word }); if (r.ok) { role = r.role; store.set('online', 1); i.value = ''; m.textContent = ''; showOnline(); drawBans(); drawUse(); } else m.textContent = r.banned ? 'This connection is banned. Only the owner can lift it.' : `${r.error || 'That did not work.'}${r.left ? ` ${r.left} ${r.left === 1 ? 'try' : 'tries'} left before a ban.` : ''}`; } catch { m.textContent = 'Could not reach the server.'; }
 }
 async function netLock() { try { await ask('lock', {}); } catch { /* forget it here anyway */ } role = null; store.set('online', 0); showOnline(); }
 if (onHttp) fetch('server.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then(async (j) => {
@@ -28,10 +36,36 @@ if (onHttp) fetch('server.json', { cache: 'no-store' }).then((r) => (r.ok ? r.js
 });
 const ICE = { iceServers: Q.has('noice') ? [] : [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] };
 class Ears { constructor() { this.h = {}; } on(k, f) { (this.h[k] ||= []).push(f); return this; } emit(k, ...a) { for (const f of this.h[k] || []) f(...a); } }
+// The game itself goes straight from browser to browser. The room only makes the introduction, and carries the game if a
+// direct link cannot be made. Each side says "from here on I am direct" through the room, so nothing arrives out of order.
+class RoomWire {
+  constructor(p, peer, cid, offer) {
+    Object.assign(this, { p, peer, cid, tx: false, rx: false, done: false, hold: [], ice: [] }); const c = (this.pc = new RTCPeerConnection(ICE));
+    c.onicecandidate = (e) => { if (e.candidate) this.sig({ ice: e.candidate.toJSON() }); };
+    c.onconnectionstatechange = () => { clearTimeout(this.sick); const s = c.connectionState; if (s === 'failed' || s === 'closed') this.drop(); else if (s === 'disconnected') this.sick = setTimeout(() => this.drop(), 4000); };
+    c.ondatachannel = (e) => this.use(e.channel); this.begin(offer).catch(() => this.drop());
+  }
+  async begin(offer) {
+    const c = this.pc; if (!offer) { this.use(c.createDataChannel('game')); await c.setLocalDescription(await c.createOffer()); this.sig({ offer: c.localDescription.sdp }); return; }
+    await c.setRemoteDescription({ type: 'offer', sdp: offer }); await c.setLocalDescription(await c.createAnswer()); this.sig({ answer: c.localDescription.sdp }); this.flush();
+  }
+  sig(o) { this.p.line(this.peer, { rtc: { c: this.cid, d: 1, ...o } }); }
+  use(dc) {
+    this.dc = dc; dc.onopen = () => { if (this.done || this.tx) return; this.sig({ sw: 1 }); this.tx = true; }; if (dc.readyState === 'open') dc.onopen(); dc.onclose = () => this.drop();
+    dc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (this.rx) this.give(m); else this.hold.push(m); };
+  }
+  give(m) { this.p.links.get(this.peer)?.emit('data', m); }
+  async hear(o) { try { if (o.answer) { await this.pc.setRemoteDescription({ type: 'answer', sdp: o.answer }); this.flush(); } if (o.ice) { this.ice.push(o.ice); if (this.pc.remoteDescription) this.flush(); } if (o.sw) { this.rx = true; for (const m of this.hold.splice(0)) this.give(m); } if (o.off) this.drop(true); } catch { this.drop(); } }
+  flush() { for (const i of this.ice.splice(0)) this.pc.addIceCandidate(i).catch(() => {}); }
+  send(s) { if (!this.tx || this.dc.readyState !== 'open' || s.length > 200000) return false; try { this.dc.send(s); return true; } catch { return false; } }
+  drop(quiet) { if (this.done) return; this.done = true; this.tx = false; clearTimeout(this.sick); if (!quiet) this.sig({ off: 1 }); for (const m of this.hold.splice(0)) this.give(m); this.pc.close(); this.p.wires.delete(this.cid); }
+}
 class RoomLink extends Ears {   // one player as seen by another
   constructor(p, peer) { super(); this.p = p; this.peer = peer; this.open = true; }
-  send(m) { if (this.open) this.p.line(this.peer, m); }
-  close() { if (!this.open) return; this.open = false; if (this.p.host) this.p.raw(`kick\t${this.peer}`); else this.p.destroy(); this.emit('close'); }
+  get direct() { return !!this.wire?.tx; }
+  send(m) { this.text(JSON.stringify(m)); }
+  text(s) { if (this.open && !this.wire?.send(s)) this.p.raw(`${this.peer}\t${s}`); }
+  close() { if (!this.open) return; this.open = false; this.wire?.drop(true); if (this.p.host) this.p.raw(`kick\t${this.peer}`); else this.p.destroy(); this.emit('close'); }
 }
 class RoomCall extends Ears {   // voice goes straight from browser to browser; the room only passes the introductions
   constructor(p, peer, cid) { super(); this.p = p; this.peer = peer; this.cid = cid; this.wait = []; const c = (this.pc = new RTCPeerConnection(ICE)); c.onicecandidate = (e) => { if (e.candidate) this.sig({ ice: e.candidate.toJSON() }); }; c.ontrack = (e) => this.emit('stream', e.streams[0] || new MediaStream([e.track])); c.onconnectionstatechange = () => { if (['failed', 'closed'].includes(c.connectionState)) this.close(); }; }
@@ -44,25 +78,26 @@ class RoomCall extends Ears {   // voice goes straight from browser to browser; 
 }
 class RoomPeer extends Ears {
   constructor(code, host) {
-    super(); Object.assign(this, { host, links: new Map(), voices: new Map(), q: [], destroyed: false, disconnected: false, id: null }); const ws = (this.ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/room/${code}${host ? '?as=host' : ''}`));
+    super(); Object.assign(this, { host, links: new Map(), voices: new Map(), wires: new Map(), q: [], destroyed: false, disconnected: false, id: null }); const ws = (this.ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/room/${code}${host ? '?as=host' : ''}`));
     ws.onmessage = (e) => { if (typeof e.data !== 'string' || e.data === 'pong') return; for (const l of e.data.split('\n')) { const t = l.indexOf('\t'); if (t > 0) { let m; try { m = JSON.parse(l.slice(t + 1)); } catch { continue; } this.take(l.slice(0, t), m); } } };
-    ws.onclose = (e) => { clearInterval(this.tick); clearInterval(this.ping); if (this.destroyed) return; this.destroyed = true; const why = { 4004: 'peer-unavailable', 4009: 'unavailable-id', 4029: 'full' }[e.code]; if (!this.id || why) { this.emit('error', { type: why || 'network' }); } for (const c of [...this.links.values()]) { c.open = false; c.emit('close'); } for (const v of [...this.voices.values()]) v.close(true); if (this.host && this.id) this.emit('lost'); };
-    this.tick = setInterval(() => this.push(), 45); this.ping = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 25000);
+    ws.onclose = (e) => { clearInterval(this.tick); clearInterval(this.ping); if (this.destroyed) return; this.destroyed = true; for (const w of [...this.wires.values()]) w.drop(true); if (e.code === 4008 && !this.host) this.emit('spent'); const why = { 4004: 'peer-unavailable', 4008: 'limit', 4009: 'unavailable-id', 4029: 'full' }[e.code]; if (!this.id || why) { this.emit('error', { type: why || 'network' }); } for (const c of [...this.links.values()]) { c.open = false; c.emit('close'); } for (const v of [...this.voices.values()]) v.close(true); if (this.host && this.id) this.emit(e.code === 4008 ? 'spent' : 'lost'); };
+    this.tick = setInterval(() => this.push(), 45); this.ping = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 45000);
   }
   raw(s) { this.q.push(s); } line(to, m) { this.raw(`${to}\t${JSON.stringify(m)}`); }
   push() { if (this.q.length && this.ws.readyState === 1) { let s = [], n = 0; for (const l of this.q) { if (n + l.length > 90000 && s.length) { this.ws.send(s.join('\n')); s = []; n = 0; } s.push(l); n += l.length + 1; } this.ws.send(s.join('\n')); this.q.length = 0; } }
   link(id) { let c = this.links.get(id); if (!c) this.links.set(id, (c = new RoomLink(this, id))); return c; }
   take(from, m) {
-    if (from === '!') { this.id = m.you; this.emit('open', this.id); return; } if (from === '+') { this.emit('connection', this.link(m)); return; } if (from === '-') { const c = this.links.get(m); this.links.delete(m); for (const v of [...this.voices.values()]) if (v.peer === m) v.close(true); if (c?.open) { c.open = false; c.emit('close'); } return; }
+    if (from === '!') { this.id = m.you; this.emit('open', this.id); return; } if (from === '+') { const c = this.link(m); this.emit('connection', c); if (window.RTCPeerConnection && !Q.has('relay')) { const cid = 'g' + m + Math.random().toString(36).slice(2, 6); c.wire = new RoomWire(this, m, cid); this.wires.set(cid, c.wire); } return; } if (from === '-') { const c = this.links.get(m); this.links.delete(m); c?.wire?.drop(true); for (const v of [...this.voices.values()]) if (v.peer === m) v.close(true); if (c?.open) { c.open = false; c.emit('close'); } return; }
+    if (m.rtc?.d) { const r = m.rtc; let w = this.wires.get(r.c); if (r.offer && !w) { if (!window.RTCPeerConnection || Q.has('relay')) return; w = new RoomWire(this, from, r.c, r.offer); this.wires.set(r.c, w); this.link(from).wire = w; } else w?.hear(r); return; }
     if (m.rtc) { const r = m.rtc; let v = this.voices.get(r.c); if (r.offer && !v) { v = new RoomCall(this, from, r.c); v.offer = r.offer; this.voices.set(r.c, v); this.emit('call', v); } else v?.hear(r); return; } this.links.get(from)?.emit('data', m);
   }
   connect() { const c = this.link('host'); setTimeout(() => c.emit('open'), 0); return c; }
   call(pid, s) { const v = new RoomCall(this, pid, this.id + Math.random().toString(36).slice(2, 7)); this.voices.set(v.cid, v); v.start(s).catch(() => v.close()); return v; }
-  destroy() { if (this.destroyed) return; this.push(); this.destroyed = true; clearInterval(this.tick); clearInterval(this.ping); for (const v of [...this.voices.values()]) v.close(true); this.ws.close(1000); } reconnect() {}
+  destroy() { if (this.destroyed) return; this.push(); this.destroyed = true; clearInterval(this.tick); clearInterval(this.ping); for (const w of [...this.wires.values()]) w.drop(true); for (const v of [...this.voices.values()]) v.close(true); this.ws.close(1000); } reconnect() {}
 }
 const loadPeer = () => (ownServer || window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = PEER_JS; s.onload = ok; s.onerror = () => no(new Error('Could not load the co-op library. Check your connection.')); document.head.append(s); }));
 function netSend(m) { if (net.host?.open) net.host.send(m); }
-function netCast(m, except) { if (net.peer instanceof RoomPeer) { if (!net.conns.size) return; if ([...net.conns.values()].every((c) => c.ready)) { const x = except && net.conns.get(except); net.peer.line('*' + (x ? x.peer : ''), m); return; } } for (const [id, c] of net.conns) if (id !== except && c.open && c.ready) c.send(m); }
+function netCast(m, except) { if (net.peer instanceof RoomPeer) { if (!net.conns.size) return; const all = [...net.conns.values()]; if (all.every((c) => c.ready && !c.direct)) { const x = except && net.conns.get(except); net.peer.line('*' + (x ? x.peer : ''), m); return; } } let s; for (const [id, c] of net.conns) if (id !== except && c.open && c.ready) { if (c.text) c.text((s ||= JSON.stringify(m))); else c.send(m); } }
 function netTell(id, m) { const c = net.conns.get(id); if (c?.open) c.send(m); }
 const roomSize = () => ((net.phase === 'game' ? game.vs : prof.play === 'vs') ? 8 : 4), freeSlot = () => Array.from({ length: roomSize() }, (_, i) => i).find((s) => !net.roster.some((r) => r.slot === s));
 const cleanName = (s) => String(s || '').replace(/[^\p{L}\p{N} _.\-!?]/gu, '').trim().slice(0, 14) || 'Rookie';
@@ -96,9 +131,9 @@ async function hostGame() {
 function pushRoster() { netCast({ t: 'roster', r: net.roster, dn: [prof.diff, cleanPlan(prof.plan), prof.op], v: prof.play === 'vs' ? cleanVs(prof.vs) : 0 }); onLobby(); }
 function openPeer(id) {
   return new Promise((ok, no) => {
-    const p = ownServer ? new RoomPeer(net.code || id.slice(-4), !!id) : id ? new window.Peer(id, PEER_OPTS) : new window.Peer(PEER_OPTS); net.peer = p; p.on('lost', () => { if (net.peer === p) quitToMenu('Lost the connection to the game server.'); }); const to = setTimeout(() => no(new Error('The matchmaking server is not answering. Try again in a minute.')), 12000);
+    const p = ownServer ? new RoomPeer(net.code || id.slice(-4), !!id) : id ? new window.Peer(id, PEER_OPTS) : new window.Peer(PEER_OPTS); net.peer = p; p.on('lost', () => { if (net.peer === p) quitToMenu('Lost the connection to the game server.'); }); p.on('spent', () => { if (net.peer === p) quitToMenu(spentText()); }); const to = setTimeout(() => no(new Error('The matchmaking server is not answering. Try again in a minute.')), 12000);
     p.on('open', () => { clearTimeout(to); ok(p); }); p.on('call', (call) => { call.answer(voice.out()); voice.attach(call); });
-    p.on('error', (e) => { clearTimeout(to); const s = e.type === 'peer-unavailable' ? 'No squad with that code. Check it with the host.' : e.type === 'unavailable-id' ? 'That code is taken.' : e.type === 'full' ? 'That squad is full.' : e.type === 'browser-incompatible' ? 'This browser cannot do online co-op. Try Chrome or Edge.' : 'Connection problem: ' + (e.type || e.message); no(new Error(s)); net.fail?.(s); });
+    p.on('error', (e) => { clearTimeout(to); const s = e.type === 'peer-unavailable' ? 'No squad with that code. Check it with the host.' : e.type === 'unavailable-id' ? 'That code is taken.' : e.type === 'full' ? 'That squad is full.' : e.type === 'limit' ? spentText() : e.type === 'browser-incompatible' ? 'This browser cannot do online co-op. Try Chrome or Edge.' : 'Connection problem: ' + (e.type || e.message); no(new Error(s)); net.fail?.(s); });
     p.on('disconnected', () => { if (net.peer === p && !p.destroyed) setTimeout(() => { if (net.peer === p && p.disconnected && !p.destroyed) p.reconnect(); }, 1500); });
   });
 }
@@ -127,7 +162,7 @@ setInterval(() => {
 }, 2000);
 let netT = 0;
 function netStep(dt) {
-  if (net.role === 'solo' || !game.on || !me) return; netT -= dt; if (netT > 0) return; netT = isHost() ? 0.075 : ownServer ? 0.075 : 0.06;
+  if (net.role === 'solo' || !game.on || !me) return; netT -= dt; if (netT > 0) return; const slow = ownServer && !(isHost() ? [...net.conns.values()].every((c) => c.direct) : net.host?.direct); snapLag = slow ? 0.15 : 0.115; netT = game.phase === 'end' ? 0.5 : slow ? 0.1 : isHost() || ownServer ? 0.075 : 0.06;
   if (isHost()) netCast(snapshot()); else netSend({ t: 'me', p: [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r2(me.yaw), r2(me.pitch)], f: (me.crouch ? 1 : 0) | (me.sprint ? 2 : 0) | (me.air ? 4 : 0) | (me.ads ? 8 : 0) | (me.rag ? 16 : 0) | (me.climb ? 64 : 0) | (me.slide ? 256 : 0) | (me.dive ? 512 : 0) | (me.shUp ? 1024 : 0) | (me.radio ? 2048 : 0), v: r2(voice.level), w: WPS.indexOf(me.wp), a: Math.max(0, PACT.indexOf(me.act || (L.mant ? 'vault' : ''))), r: r2(me.rel || 0) });
 }
 
