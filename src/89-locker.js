@@ -1,6 +1,6 @@
 // ===== The locker: what you wear, cases, trading up and the shop =====
 const LK = { tab: 'wear', sub: 'suit', buy: null, pick: [], busy: false, spin: 0 };
-const have = () => Object.entries(prof.inv).filter(([id, n]) => n > 0 && ITEMS[id]).sort((a, b) => ITEMS[b[0]].r - ITEMS[a[0]].r || ITEMS[a[0]].n.localeCompare(ITEMS[b[0]].n));
+const have = () => Object.entries(prof.inv).filter(([id, n]) => n > 0 && ITEMS[id])  .sort((a, b) => (ITEMS[b[0]].era || 0) - (ITEMS[a[0]].era || 0) || ITEMS[b[0]].r - ITEMS[a[0]].r || ITEMS[a[0]].n.localeCompare(ITEMS[b[0]].n));
 const giveItem = (id) => { prof.inv[id] = (prof.inv[id] || 0) + 1; };
 function itemArt(it) {
   if (it.k === 'hat') { const im = el('img'); im.alt = ''; im.src = rawThumb('hat' + it.hat, () => hatGeo(it.hat, '#18c3f2'), 176, 112); return im; } if (it.k === 'gun') { const im = el('img'); im.alt = ''; im.src = gunThumb({ w: it.gun }, 220, 84); return im; }
@@ -16,7 +16,7 @@ function snapScene(S, cam, w, h) {
   const t = new THREE.WebGLRenderTarget(w, h), px = new Uint8Array(w * h * 4), old = renderer.getClearAlpha(), oc = renderer.getClearColor(new THREE.Color()); renderer.setRenderTarget(t); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(S, cam); renderer.readRenderTargetPixels(t, 0, 0, w, h, px); renderer.setRenderTarget(null); renderer.setClearColor(oc, old); t.dispose();
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), im = g.createImageData(w, h), f = (v) => { v /= 255; v = (v * (2.51 * v * 1.12 + 0.03)) / (v * (2.43 * v * 1.12 + 0.59) + 0.14); return Math.min(255, Math.pow(Math.max(0, v), 1 / 2.2) * 262); }; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = ((h - 1 - y) * w + x) * 4, b = (y * w + x) * 4; im.data[b] = f(px[a]); im.data[b + 1] = f(px[a + 1]); im.data[b + 2] = f(px[a + 2]); im.data[b + 3] = px[a + 3] > 90 ? 255 : 0; } g.putImageData(im, 0, 0); return cv.toDataURL();
 }
-function itemTile(id, f, { count, price, on, cls } = {}) { const it = ITEMS[id], b = btn('itm' + (on ? ' on' : '') + (cls ? ' ' + cls : ''), f, itemArt(it), el('b', '', it.n), el('span', '', RARE[it.r][0])); b.style.setProperty('--r', RARE[it.r][1]); if (count > 1) b.append(el('span', 'ct', 'x' + count)); if (price) b.append(el('em', prof.cash >= price ? '' : 'poor', money(price))); return b; }
+function itemTile(id, f, { count, price, on, cls } = {}) { const it = ITEMS[id], b = btn('itm' + (on ? ' on' : '') + (cls ? ' ' + cls : ''), f, itemArt(it), el('b', '', it.n), el('span', '', RARE[it.r][0])); b.style.setProperty('--r', RARE[it.r][1]); if (it.era) b.append(el('span', 'yr', String(it.era))); if (count > 1) b.append(el('span', 'ct', 'x' + count)); if (price) b.append(el('em', prof.cash >= price ? '' : 'poor', money(price))); return b; }
 const wearKey = { hat: 'hat', suit: 'suit', wrap: 'wrap' };
 function lookChanged() { prof.look = cleanLook(prof.look); changed(); setLineup(soloRoster()); }
 function drawLocker() {

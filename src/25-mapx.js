@@ -2,24 +2,30 @@
 // Story maps are still written small in the mission list; everything there is spread out by GROW here, then the new room is filled
 const GROW = 1.3;
 const gr = (v) => Math.round(v * GROW * 10) / 10;
-for (const o of OPS) if (!o.camp) { o.half = [Math.round(o.half[0] * GROW), Math.round(o.half[1] * GROW)]; for (const q of [o.in, o.out]) { q.x = gr(q.x); q.z = gr(q.z); if (q.vx) q.vx = gr(q.vx); } }
+// then a whole ring of new ground goes round the outside (see 26-districts.js)
+const RINGW = { sea: [17, 7], default: [29, 30] };
+for (const o of OPS) if (!o.camp) {
+  o.halfS = o.half; o.half0 = [Math.round(o.half[0] * GROW), Math.round(o.half[1] * GROW)]; const R = RINGW[o.land] || RINGW.default; o.half = [o.half0[0] + R[0], o.half0[1] + R[1]];
+  for (const [k, q] of [['in0', o.in], ['out0', o.out]]) { q.x = gr(q.x); q.z = gr(q.z); if (q.vx) q.vx = gr(q.vx); o[k] = { x: q.x, z: q.z }; if (o.land !== 'sea' && q.veh !== 'boat' && o.id !== 'kohtang' && Math.abs(q.z) > o.half0[1] * 0.58) q.z = Math.round(q.z + Math.sign(q.z) * (R[1] - 1)); }
+}
 
 // the builder a mission writes to: same words, spread-out places. Walls and trees are held back until everything is known
-function opGrown(M) {
+function opGrown(M, op) {
+  const S0 = op.halfS, HN = op.half, sea = op.land === 'sea', ex = (v) => (!sea && Math.abs(v) >= S0[0] - 0.6 ? Math.sign(v) * HN[0] : gr(v)), ez = (v) => (Math.abs(v) >= S0[1] - 0.6 ? Math.sign(v) * HN[1] : gr(v));
   const walls = [], houses = [], later = [], pts = (l) => l.map(([x, z]) => [gr(x), gr(z)]), at = (name) => (x, z, ...rest) => M[name](gr(x), gr(z), ...rest);
   const P = { ...M, walls, houses, later };
   for (const n of ['tent', 'crates', 'barrels', 'bags', 'rock', 'tree', 'lamp', 'pad', 'tower', 'car', 'wreck', 'post', 'nap', 'boss', 'job', 'use', 'boom', 'free', 'ko', 'hold']) P[n] = at(n);
   Object.assign(P, {
-    paint: (x0, z0, x1, z1, c) => M.paint(gr(x0), gr(z0), gr(x1), gr(z1), c),
-    water: (x0, z0, x1, z1) => M.water(gr(x0), gr(z0), gr(x1), gr(z1)),
-    wall: (x0, z0, x1, z1, h, c, t) => walls.push([gr(x0), gr(z0), gr(x1), gr(z1), h ?? 2.6, c, t]),
+    paint: (x0, z0, x1, z1, c) => M.paint(ex(x0), ez(z0), ex(x1), ez(z1), c),
+    water: (x0, z0, x1, z1) => { const a = ex(x0), b = ez(z0), c = ex(x1), d = ez(z1); if (sea && d - b > 60) { let z = b; for (const g of [-31, 27]) { M.water(a, z, c, g - 1.7); M.paint(a - 1, g - 1.7, c + 1, g + 1.7, ['#c98a4a', TX.wood]); M.marks.push({ x: (a + c) / 2, z: g, hole: 1 }); z = g + 1.7; } M.water(a, z, c, d); } else M.water(a, b, c, d); },
+    wall: (x0, z0, x1, z1, h, c, t) => sea && x0 === x1 && Math.abs(z1 - z0) > 60 ? [[z0, -25.4], [-22.3, 19.3], [22.3, z1]].forEach(([a, b]) => walls.push([gr(x0), gr(a), gr(x1), gr(b), h, c, t])) : walls.push([ex(x0), ez(z0), ex(x1), ez(z1), h ?? 2.6, c, t]),
     house: (x, z, w, d, o = {}) => houses.push({ x: gr(x), z: gr(z), w: gr(w), d: gr(d), o }),
     block: (x, z, w, d, ...rest) => M.block(gr(x), gr(z), gr(w), gr(d), ...rest),
     stack: (x, z, w, d, ...rest) => M.stack(gr(x), gr(z), gr(w), gr(d), ...rest),
     clear: (x, z, r) => M.clear(gr(x), gr(z), r * GROW),
     patrol: (l, o) => M.patrol(pts(l), o),
     reinforce: (...p) => M.reinforce(...pts(p)),
-    scatter: (n, x0, z0, x1, z1, k) => later.push([Math.round(n * 1.5), ...[x0, z0, x1, z1].map((v) => (v === undefined ? undefined : gr(v))), k]),
+    scatter: (n, x0, z0, x1, z1, k) => later.push([Math.round(n * (sea ? 1.5 : 2.9)), ...[x0, z0, x1, z1].map((v) => (v === undefined ? undefined : gr(v))), k]),
   });
   return P;
 }
@@ -38,7 +44,7 @@ const segDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], k = 
 // how close a spot is to anything a person stands at or walks along
 function peopleDist(M, x, z) {
   let m = 99; for (const g of M.guards) { if (!g.pts) { m = Math.min(m, Math.hypot(g.x - x, g.z - z)); continue; } for (let i = 0; i < g.pts.length; i++) m = Math.min(m, segDist(x, z, g.pts[i], g.pts[(i + 1) % g.pts.length])); }
-  for (const o of M.obj) m = Math.min(m, Math.hypot(o.x - x, o.z - z)); return m;
+  for (const o of M.obj) m = Math.min(m, Math.hypot(o.x - x, o.z - z)); for (const o of M.sides || []) m = Math.min(m, Math.hypot(o.x - x, o.z - z)); return m;
 }
 const solidIn = (S, x0, z0, x1, z1) => S.some((s) => s.y0 < 1.3 && s.y1 > 0.5 && s.x1 > x0 && s.x0 < x1 && s.z1 > z0 && s.z0 < z1);
 
@@ -178,17 +184,18 @@ function skyline(far, land, hw, hd) {
 
 // ---- everything added once the mission has said where its own things go
 function opExtras(P, M, op) {
-  const K = M.K, [hw, hd] = op.half, occ = occupancy(hw, hd), grass = []; M.marks = [];
+  const K = M.K, [hw, hd] = op.half, occ = occupancy(hw, hd), grass = [];
   for (const h of P.houses) { M.house(h.x, h.z, h.w, h.d, h.o); }
   buildWalls(M, P.walls);
   const own = M.house; M.house = (x, z, w, d, o) => { P.houses.push({ x, z, w, d, o }); own(x, z, w, d, o); };
   // keep clear: what is built, the water, the roads, where people go, and the ways in and out
   for (const s of K.S) if (s.y0 < 1.3 && s.y1 > 0.3) occ.mark(s.x0, s.z0, s.x1, s.z1);
   for (const w of M.waters) occ.mark(...w);
-  for (const r of M.paints) if (r[4][1] !== TX.stone || op.land === 'sea') occ.mark(r[0], r[1], r[2], r[3]); else if (Math.min(r[2] - r[0], r[3] - r[1]) < 9) occ.mark(r[0], r[1], r[2], r[3]);
+  for (const r of M.paints) if ((r[4][1] !== TX.stone && Math.min(r[2] - r[0], r[3] - r[1]) < 34) || op.land === 'sea') occ.mark(r[0], r[1], r[2], r[3]); else if (Math.min(r[2] - r[0], r[3] - r[1]) < 9) occ.mark(r[0], r[1], r[2], r[3]);
   for (const g of M.guards) if (g.pts) g.pts.forEach((p, i) => { const q = g.pts[(i + 1) % g.pts.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1])); for (let k = 0; k <= n; k++) occ.dot(lerp(p[0], q[0], k / (n || 1)), lerp(p[1], q[1], k / (n || 1)), 1.2); }); else occ.dot(g.x, g.z, 1.8);
   for (const o of M.obj) occ.dot(o.x, o.z, o.k === 'hold' ? o.r : 3);
   for (const [q, dir] of [[op.in, 1], [op.out, op.out.dir || 0]]) { occ.dot(q.x, q.z, 8); M.clear(q.x, q.z, 8); if (q.veh === 'truck' || q.veh === 'boat') occ.mark(q.x - 3, dir > 0 ? q.z : q.z - 24, q.x + 3, dir > 0 ? q.z + 30 : q.z); }
+  const sea2 = op.land === 'sea'; addDistricts(M, op, occ);
   // stairs to a few flat roofs
   let stairs = 0; for (const h of P.houses) if (stairs < 3 && h.o.flat && roofStairs(M, h, occ)) stairs++;
   // landmarks
@@ -207,12 +214,13 @@ function opExtras(P, M, op) {
     M.patrol([[x - 3, z - 3], [x + 3, z - 3], [x + 3, z + 3], [x - 3, z + 3]], { added: 1 }); occ.mark(x - 5, z - 5, x + 5, z + 5); M.clear(x, z, 5);
   }
   // hiding places
-  const want = { sea: 0, city: 6, desert: 9, beach: 10 }[op.land] ?? 14;
+  const want = { sea: 0, city: 12, desert: 18, beach: 16 }[op.land] ?? 26;
   for (let i = 0; i < want * 3 && grass.length < want + 3; i++) {
     const w = 4 + M.rng() * 5, d = 4 + M.rng() * 5, at = occ.find(w, d, M.rng() * 2 - 1, M.rng() * 2 - 1, null, 0.4); if (!at) continue;
     grass.push({ x0: at.x - w / 2, x1: at.x + w / 2, z0: at.z - d / 2, z1: at.z + d / 2 }); occ.mark(at.x - w / 2 - 2, at.z - d / 2 - 2, at.x + w / 2 + 2, at.z + d / 2 + 2); M.clear(at.x, at.z, Math.max(w, d) / 2 + 0.3);
   }
   for (const [n, x0, z0, x1, z1, k] of P.later) M.scatter(n, x0, z0, x1, z1, k);
+  if (!sea2) { const [ow, od] = op.half0, t = { city: 0.5, desert: 0.6, beach: 0.8 }[op.land] || 1.25, per = (x0, z0, x1, z1) => M.scatter(Math.round(((x1 - x0) * (z1 - z0) * t) / 34), x0, z0, x1, z1); per(-hw + 1, -hd + 1, hw - 1, -od - 5); per(-hw + 1, od + 5, hw - 1, hd - 1); per(-hw + 1, -od - 4, -ow - 5, od + 4); per(ow + 5, -od - 4, hw - 1, od + 4); for (const [a, b] of [[-hw + 1, -ow - 5], [ow + 5, hw - 1]]) M.scatter(7, a, -hd + 2, b, hd - 2, 'rock'); }
   clutter(M, op.land, hw, hd);
   M.grass = grass; M.houses = P.houses;
 }
@@ -226,6 +234,7 @@ function opPaint(c, A, list, roofs) {
   const rng = seeded(hw + hd); for (const q of A.grass) { box(q, 'rgba(20,110,50,.55)'); c.fillStyle = '#c8ff8a'; for (let i = 0; i < (q.x1 - q.x0) * (q.z1 - q.z0) * 0.22; i++) c.fillRect(q.x0 + rng() * (q.x1 - q.x0 - 0.4), q.z0 + rng() * (q.z1 - q.z0 - 1), 0.35, 0.9); }
   for (const s of list) { if (s.ghost || s.dead || s.y1 < 0.5 || s.y0 > 1.4 || s.x1 - s.x0 > hw * 1.9 || s.z1 - s.z0 > hd * 1.9 || s.x0 >= hw || s.x1 <= -hw || s.z0 >= hd || s.z1 <= -hd) continue; if (s.tree) { const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2; c.fillStyle = A.op.land === 'forest' ? '#2f7a5a' : A.op.land === 'desert' ? '#8a6a4a' : '#2f9a48'; c.beginPath(); c.arc(x, z, 1.15, 0, TAU); c.fill(); } else box(s, s.y1 > 1.6 ? '#fff3cf' : '#ffc98a'); }
   if (roofs) for (const h of A.M.houses) { const { x, z, w, d, o } = h; c.fillStyle = '#1a1440'; c.fillRect(x - w / 2 - 0.7, z - d / 2 - 0.7, w + 1.4, d + 1.4); c.fillStyle = o.roof || '#8a4a5a'; c.fillRect(x - w / 2, z - d / 2, w, d); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x - w / 2, z - d / 2, w, d / 2); c.fillStyle = '#fff6dc'; for (const k of o.doors || 's') { const ax = k === 'n' || k === 's', e = k === 'n' || k === 'w' ? -1 : 1; c.fillRect(ax ? x - 1.3 : x + e * w / 2 - 0.7, ax ? z + e * d / 2 - 0.7 : z - 1.3, ax ? 2.6 : 1.4, ax ? 1.4 : 2.6); } }
+  for (const e of A.M.evs || []) { c.fillStyle = '#1a1440'; c.beginPath(); c.moveTo(e.x, e.z - 2.7); c.lineTo(e.x + 2.6, e.z + 1.9); c.lineTo(e.x - 2.6, e.z + 1.9); c.fill(); c.fillStyle = '#ff8a1c'; c.beginPath(); c.moveTo(e.x, e.z - 1.6); c.lineTo(e.x + 1.6, e.z + 1.3); c.lineTo(e.x - 1.6, e.z + 1.3); c.fill(); }
   c.fillStyle = '#ff7ad8'; for (const m of A.M.marks) if (m.hole) { c.beginPath(); c.arc(m.x, m.z, 1.3, 0, TAU); c.fill(); }
 }
 // words on top of the board, skipping any that would sit on another
@@ -281,10 +290,10 @@ for (const [id, size] of [['market', [19, 19]], ['noodle', [30, 21]], ['golf', [
 }
 
 // ---- the camp was already big: give its empty stretches something to find and somewhere to hide
-let campMarks = [], campGrass = [];
+let campMarks = [], campGrass = [], campEvs = [], campSides = [], campPeople = [], campDist = [];
 function campExtras() {
   const n0 = solids.length, B = new Build(91), G = new Build(92);
-  const K = { B, G, S: solids, sol: solid, lights: [], hw: 104, hd: 100,
+  const K = { B, G, S: solids, sol: solid, lights: [], hw: 104, hd: 100, lamp() { /* the glow is enough here, the camp has its own lights */ },
     box(x, z, w, d, h, c, t = TX.crate, o = {}) { const y = o.y || 0; B.t(t).box(x, y + h / 2, z, w, h, d, c, { jit: 0.08 }); return solid(x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, o); },
     cyl(x, z, r, h, c, t = TX.metal, o = {}) { const y = o.y || 0; B.t(t).cyl(x, y + h / 2, z, o.r2 ?? r, r, h, c, { seg: o.seg || 10 }); const q = r * 0.86; return solid(x - q, y, z - q, x + q, y + h, z + q, o); } };
   const M = opMaker(K, { year: 1945, id: 'camp' }, LAND.jungle), occ = occupancy(K.hw, K.hd), houses = []; M.marks = [];
@@ -294,6 +303,11 @@ function campExtras() {
   for (const g of GUARDS2) for (const p of g.pts || (g.x !== undefined ? [[g.x, g.z]] : [])) occ.dot(p[0], p[1], 4);
   for (const q of [...INSERT, ...EXITS]) occ.dot(q.x, q.z, 8);
   const open = (x, z) => !inRiver(x, z) && z > WALLZ + 8;
+  // the flagship gets the most of everything
+  M.land = 'jungle'; M.evs = campEvs; M.sides = campSides; for (const [k, ax, az] of [['fort', 0.8, -0.75], ['village', -0.75, 0.75], ['rail', 0.5, 0.92], ['farm', 0.85, 0.3], ['hill', -0.9, -0.3], ['depot', 0.85, -0.2], ['radio', -0.3, 0.95], ['trench', 0.05, 0.72], ['hangar', 0.9, 0.8], ['village', 0.6, 0.55], ['hill', 0.35, 0.75], ['warehouse', -0.9, 0.35], ['check', 0.25, 0.9], ['farm', -0.55, 0.45], ['trench', -0.85, 0.05]]) {
+    const D = DISTRICTS[k], at = occ.find(D.w, D.d, ax, az, (x, z) => open(x, z) && open(x + D.w / 2, z) && open(x - D.w / 2, z) && open(x, z - D.d / 2) && open(x, z + D.d / 2), 1) ; if (!at) continue;
+    D.make(M, at.x, at.z); districtSides(M, k, at.x, at.z); occ.mark(at.x - D.w / 2 - 1, at.z - D.d / 2 - 1, at.x + D.w / 2 + 1, at.z + D.d / 2 + 1); campMarks.push({ x: at.x, z: at.z, n: D.n, big: 1 }); campDist.push(k);
+  }
   for (const [k, ax, az] of [['watertower', -0.4, 0.4], ['chapel', -0.45, -0.25], ['barn', 0.6, 0.35], ['ruins', -0.6, -0.7], ['ruins', 0.8, -0.7], ['paddy', -0.4, 0.85], ['paddy', 0.35, 0.55], ['paddy', -0.55, 0.65], ['pagoda', 0.85, 0.45], ['hay', 0.4, 0.2], ['well', -0.35, -0.5], ['market', -0.45, 0.15], ['logs', 0.45, -0.75], ['orchard', 0.7, 0.55], ['orchard', -0.5, -0.45], ['camp', 0.45, -0.1]]) {
     const L = LANDMARKS[k], at = occ.find(L.w, L.d, ax, az, open, 1.4); if (!at) continue;
     L.make(M, at.x, at.z); occ.mark(at.x - L.w / 2 - 2, at.z - L.d / 2 - 2, at.x + L.w / 2 + 2, at.z + L.d / 2 + 2); campMarks.push({ x: at.x, z: at.z, n: L.n });
@@ -303,6 +317,7 @@ function campExtras() {
   for (const r of M.paints) B.t(r[4][1]).box((r[0] + r[2]) / 2, 0.02, (r[1] + r[3]) / 2, r[2] - r[0], 0.03, r[3] - r[1], r[4][0], { jit: 0.05 });
   for (let i = 0; i < 80 && campGrass.length < 18; i++) { const w = 5 + M.rng() * 6, d = 5 + M.rng() * 6, at = occ.find(w, d, M.rng() * 2 - 1, M.rng() * 1.8 - 0.85, open, 0.5); if (!at) continue; campGrass.push({ x0: at.x - w / 2, x1: at.x + w / 2, z0: at.z - d / 2, z1: at.z + d / 2 }); occ.mark(at.x - w / 2 - 6, at.z - d / 2 - 6, at.x + w / 2 + 6, at.z + d / 2 + 6); }
   GRASS.push(...campGrass);
-  const g = new THREE.Group(); g.add(B.mesh()); if (G.p.length) g.add(G.mesh(MAT.glow, false)); g.add(grassMesh(campGrass, null, 1945)); campG.add(g);
+  const g = new THREE.Group(); g.add(chunked(B.geo(), MAT.world)); if (G.p.length) g.add(G.mesh(MAT.glow, false)); for (const l of K.lights) g.add(l); g.add(grassMesh(campGrass, null, 1945)); campG.add(g);
   campSolids.push(...solids.slice(n0)); mapV++;
+  GUARDS2.push(...M.guards.map((g, i) => (i % 3 && g.side === undefined ? { ...g, extra: i % 3 === 1 ? 1 : 3 } : g)));
 }

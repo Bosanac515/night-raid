@@ -62,22 +62,29 @@ const TACT = { can: { n: 'Tin cans', c: 5, d: 'Throw one and guards go to look a
 
 Object.assign(LETHAL, MORE_LETHAL); Object.assign(TACT, MORE_TACT); LETHAL.pine.$ = 400; TACT.smoke.$ = 400; TACT.music.$ = 500;
 
-// ===== Skills: four paths of five. A skill needs the one before it =====
+// ===== Skills: four paths of ten stars and a master move on top. Learn any star that touches one you have =====
 const SKILLS = [
-  ['Ghost', '#8f7be0', [['soft', 'Soft soles', 'Footsteps are 40% quieter'], ['low', 'Low profile', 'Guards notice you 25% slower while crouched'], ['grip', 'Sleeper hold', 'Takedowns are 40% faster'], ['haul', 'Body mover', 'Drag bodies at almost full speed'], ['actor', 'Method actor', 'Disguises hold up twice as long near officers']]],
-  ['Gunner', '#e5573a', [['steady', 'Steady arms', '20% less kick'], ['fingers', 'Fast fingers', 'Reload and add plates 25% faster'], ['pockets', 'Deep pockets', '50% more spare ammo'], ['plate3', 'Third plate', 'Carry and wear one extra armor plate'], ['rush', 'Second breakfast', 'Dropping a guard starts healing at once']]],
-  ['Tinkerer', '#f2b229', [['lock', 'Lock picker', 'Easier, quieter lockpicking. Cut wires twice as fast'], ['bang', 'More dynamite', 'Two extra explosives with a wider blast'], ['medic', 'Good slapper', 'Revive twice as fast, and they get up healthier'], ['scav', 'Scavenger', 'Guards drop twice as many supplies'], ['trick', 'Bag of tricks', 'Three extra tin cans, smokes or music boxes']]],
-  ['Leader', '#35c4b5', [['mark', 'Eagle eye', 'Marks last until the guard is down'], ['sync', 'Conductor', 'Mark three guards for a sync shot, not two'], ['drill', 'Drill sergeant', 'Squadmates shoot 35% straighter'], ['tough', 'Tough love', 'Squadmates take 30% less damage'], ['swap', 'Team spirit', 'The whole squad heals when anyone gets a takedown']]],
+  ['Ghost', '#8f7be0', [['soft', 'Soft soles', 'Footsteps are 40% quieter'], ['low', 'Low profile', 'Guards notice you 25% slower while crouched'], ['haul', 'Body mover', 'Drag bodies at almost full speed'], ['dark', 'Night eyes', 'Guards notice you 20% slower outside of searchlights'], ['grip', 'Sleeper hold', 'Takedowns are 40% faster and silent'], ['cat', 'Cat landing', 'Slides and landings make no noise'], ['bored', 'Old news', 'Searches end 35% sooner'], ['hushb', 'Quiet hands', 'Melee hits are half as loud'], ['actor', 'Method actor', 'Disguises hold up twice as long near officers'], ['moreg', 'Deep sleeves', 'One more grenade and one more gadget'], ['ghostw', 'Ghost walk', 'Nobody sees you for seven seconds']]],
+  ['Gunner', '#e5573a', [['steady', 'Steady arms', '20% less kick'], ['fingers', 'Fast fingers', 'Reload and add plates 25% faster'], ['pockets', 'Deep pockets', '50% more spare ammo'], ['quick', 'Quick draw', 'Swap weapons 40% faster'], ['plate3', 'Third plate', 'Carry and wear one extra armor plate'], ['breath', 'Deep breath', 'Aim down sights 18% faster'], ['hipf', 'Run and gun', 'Hip fire is 25% tighter'], ['pierce', 'Can opener', '35% more damage to plates'], ['rush', 'Second breakfast', 'Dropping a guard starts healing at once'], ['weak', 'Weak spots', 'Headshots do 20% more'], ['adren', 'Adrenaline', 'Eight seconds of free bullets and thicker skin']]],
+  ['Tinkerer', '#f2b229', [['lock', 'Lock picker', 'Easier, quieter lockpicking. Cut wires twice as fast'], ['scav', 'Scavenger', 'Guards drop twice as many supplies'], ['trick', 'Bag of tricks', 'Three extra gadgets of the throwing kind'], ['hands', 'Handy', 'Jobs, fuses and repairs are 30% faster'], ['bang', 'More dynamite', 'Two extra explosives with a wider blast'], ['mask', 'Gas mask', 'Gas, flashes and stuns wear off in half the time'], ['blast', 'Ear plugs', 'Your own explosions hurt you 60% less'], ['pickp', 'Pickpocket', 'Takedowns hand you ammo and sometimes a plate'], ['medic', 'Good slapper', 'Revive twice as fast, and they get up healthier'], ['kit', 'Spare kit', 'Your class kit is ready 30% sooner'], ['turret', 'Toaster turret', 'A small angry toaster that shoots at trouble for 30 seconds']]],
+  ['Leader', '#35c4b5', [['mark', 'Eagle eye', 'Marks last until the guard is down'], ['sync', 'Conductor', 'Mark three guards for a sync shot, not two'], ['drill', 'Drill sergeant', 'Squadmates shoot 35% straighter'], ['spot', 'Spotter', 'Guards you aim at get marked by themselves'], ['tough', 'Tough love', 'Squadmates take 30% less damage'], ['carry2', 'Packed lunch', 'Start every mission with two spare plates'], ['bonus', 'Paid by the hour', '12% more XP and money'], ['fast2', 'Pace setter', 'Everyone in the squad walks 4% faster'], ['swap', 'Team spirit', 'The whole squad heals when anyone gets a takedown'], ['second', 'Second wind', 'Slap yourself awake twice per mission'], ['rally', 'Rally', 'Everyone gets up, healed, with a fresh plate']]],
 ];
 const SKILL_IDS = SKILLS.flatMap((b) => b[2].map((s) => s[0]));
-const hasSkill = (p, id) => !!(p && (p.sk >> SKILL_IDS.indexOf(id)) & 1);
+const hasSkill = (p, id) => !!p?.sk?.[id];
+const cleanSk = (s) => { const o = {}; if (s && typeof s === 'object') for (const id of SKILL_IDS) if (s[id]) o[id] = 1; return o; };
+const skCost = (s) => SKILLS.reduce((n, b) => n + b[2].reduce((m, q, i) => m + (s[q[0]] ? (i === 10 ? 3 : 1) : 0), 0), 0);
+const CLASSES = {
+  assault: { n: 'Assault', d: 'First through the door. Heals sooner and straps on plates faster', k: 'Battle stim', kd: 'Heal up, run faster and shrug off hits for five seconds', cd: 40, ic: 'go', c: '#ff7a3a' },
+  support: { n: 'Support', d: 'Revives faster and carries a third more ammo', k: 'Supply box', kd: 'Drops a box that refills anyone standing by it', cd: 50, ic: 'task', c: '#7be03a' },
+  recon: { n: 'Recon', d: 'Quieter steps and steadier aim at range', k: 'Pulse scan', kd: 'Shows everyone hiding nearby to the whole squad', cd: 45, ic: 'watch', c: '#5fd0ff' },
+};
 
 // ===== Difficulty =====
 const DIFF = [
   { id: 0, hp: 0.75, n: 'Recruit', d: 'Guards are sleepy and forgiving. Learn the ropes.', see: 0.55, hear: 0.75, acc: 0.55, dmg: 0.55, react: 1.5, plates: 0, search: 0.7, extra: 0, xp: 0.8, squad: 1.25 },
-  { id: 1, hp: 1, n: 'Regular', d: 'The intended raid. Guards talk to each other.', see: 1, hear: 1, acc: 0.85, dmg: 0.85, react: 1, plates: 0, search: 1, extra: 2, xp: 1, squad: 1 },
-  { id: 2, hp: 1.25, n: 'Hardened', d: 'More armor, more patrols, sharper eyes.', see: 1.4, hear: 1.2, acc: 1.1, dmg: 1.1, react: 0.72, plates: 1, search: 1.35, extra: 4, xp: 1.4, squad: 0.85 },
-  { id: 3, hp: 1.5, n: 'Ghost', d: 'No detection arrows. No enemy dots. No mercy.', see: 1.9, hear: 1.45, acc: 1.3, dmg: 1.35, react: 0.5, plates: 1, search: 1.8, extra: 6, xp: 2, squad: 0.75, blind: true },
+  { id: 1, hp: 1.1, n: 'Regular', d: 'The intended raid. Guards talk to each other.', see: 1, hear: 1, acc: 0.9, dmg: 1, react: 0.95, plates: 0, search: 1, extra: 2, xp: 1, squad: 1 },
+  { id: 2, hp: 1.45, n: 'Hardened', d: 'More armor, more patrols, and a loud fight goes badly. Stay quiet.', see: 1.35, hear: 1.2, acc: 1.15, dmg: 1.45, react: 0.62, plates: 1, search: 1.35, extra: 4, xp: 1.4, squad: 0.85 },
+  { id: 3, hp: 1.7, n: 'Ghost', d: 'No arrows, no dots. Two bursts and you are down. Be a ghost.', see: 1.8, hear: 1.45, acc: 1.3, dmg: 2, react: 0.45, plates: 2, search: 1.8, extra: 6, xp: 2, squad: 0.75, blind: true },
 ];
 // ===== The plan: how you get in, how you get out and what you smuggle in =====
 const INSERT = [
@@ -147,15 +154,21 @@ const LOAD0 = [
   { n: 'Loud', pri: { w: 'garand', p: defParts() }, sec: { w: 'colt', p: defParts() }, mel: 'pan', leth: 'dynamite', tact: 'smoke' },
   { n: 'Close up', pri: { w: 'garand', p: defParts() }, sec: { w: 'colt', p: defParts() }, mel: 'pan', leth: 'pine', tact: 'can' },
 ];
-const prof = Object.assign({ inv: {}, cases: { std: 1, gold: 0 }, look: {}, pres: 0, xp: 0, cash: 600, own: {}, mateN: 3, plan: { in: 'drop', out: 'truck', tool: 'none', esc: null }, escP: {}, hints: true, sk: 0, loads: LOAD0, cur: 0, diff: 1, ins: 0, play: 'mission', op: 'makin', ops: {}, vs: { mode: 'ffa', map: 'market', twist: 'none', bots: 5 }, mates: [{ role: 'assault', lean: 'stick' }, { role: 'breacher', lean: 'task' }, { role: 'medic', lean: 'watch' }], chal: {}, all: false, best: {}, runs: 0 }, store.get('profile', { xp: store.get('xp', 0) }));
+// one clean slate for everybody: progress saved before this number starts again from level 1. How you like to play is kept, and the old save stays in its own drawer
+const SAVE_V = 2;
+function freshStart() {
+  const p = store.get('profile', null); if (p?.sv === SAVE_V) return p; if (p) { if (p.xp > 0 || p.runs > 0) { store.set('profile_before', p); store.set('resetNote', 1); } } const keep = { sv: SAVE_V };
+  for (const k of ['hints', 'diff', 'mateN', 'vs', 'mates']) if (p?.[k] !== undefined) keep[k] = p[k]; store.set('xp', 0); store.set('profile', keep); return keep;
+}
+const prof = Object.assign({ inv: {}, cases: { std: 1, gold: 0 }, look: {}, pres: 0, xp: 0, cash: 600, own: {}, mateN: 3, plan: { in: 'drop', out: 'truck', tool: 'none', esc: null }, escP: {}, hints: true, sk: 0, loads: LOAD0, cur: 0, diff: 1, ins: 0, play: 'mission', op: 'makin', ops: {}, vs: { mode: 'ffa', map: 'market', twist: 'none', bots: 5 }, mates: [{ role: 'assault', lean: 'stick' }, { role: 'breacher', lean: 'task' }, { role: 'medic', lean: 'watch' }], chal: {}, all: false, best: {}, runs: 0 }, freshStart());
 prof.loads = LOAD0.map((d, i) => cleanLoad({ ...d, ...(prof.loads?.[i] || {}) })); prof.mates = MATES.map((_, i) => ({ role: ROLES[prof.mates?.[i]?.role] ? prof.mates[i].role : 'assault', lean: LEANS[prof.mates?.[i]?.lean] ? prof.mates[i].lean : 'stick' }));
 const saveProf = () => store.set('profile', prof);
 const MAXLV = 55, needXp = (l) => Math.min(1400 + l * 260, 6000), xpAt = (l) => { let s = 0; for (let i = 1; i < l; i++) s += needXp(i); return s; }, levelOf = (xp) => { let l = 1; while (l < MAXLV && xp >= xpAt(l + 1)) l++; return l; }, level = () => levelOf(prof.xp), lvFill = () => { const l = level(); return l >= MAXLV ? 1 : clamp((prof.xp - xpAt(l)) / needXp(l)); };
-const earn = (xp) => { const c = Math.round(xp * 0.45 / 10) * 10; prof.cash += c; return c; };
+const earn = (xp) => { const c = Math.round(xp * 0.45 * (1 + (prof.pres | 0) * 0.1) / 10) * 10; prof.cash += c; return c; };
 const popCount = (n) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
-const points = () => (prof.all ? 99 : level() + 1) - popCount(prof.sk);
+const points = () => (prof.all ? 99 : level() + 1) + (prof.pres | 0) * 3 - skCost(prof.sk);
 const has = (id) => (prof.inv?.[id] || 0) > 0;
-const open = (o) => o.op ? has('u:' + Object.keys(WEAPONS).find((k) => WEAPONS[k] === o).slice(2)) : prof.all || (o.chal ? !!prof.chal[o.chal] || (o.lvl && level() >= o.lvl) : !o.lvl || level() >= o.lvl);
+const open = (o) => o.op ? has('u:' + Object.keys(WEAPONS).find((k) => WEAPONS[k] === o).slice(2)) : prof.all || (prof.keep || []).some((k) => WEAPONS[k] === o) || (o.chal ? !!prof.chal[o.chal] || (o.lvl && level() >= o.lvl) : !o.lvl || level() >= o.lvl);
 // blades, bombs and gadgets are bought once. k: mel, leth or tact
 const gearOf = (k, id) => (k === 'mel' ? WEAPONS[id] : k === 'leth' ? LETHAL[id] : TACT[id]), paid = (k, id) => prof.all || !gearOf(k, id)?.$ || !!prof.own[`${k}|${id}`];
 const TWO_LV = 20, twoOpen = () => prof.all || level() >= TWO_LV || !!prof.pres;   // a second big gun instead of a sidearm
@@ -171,7 +184,7 @@ function cleanGun(g, slot) { const q = WEAPONS[g?.w]?.slot, w = q === slot || (s
 function cleanLoad(l) { return { n: String(l?.n || 'Loadout').slice(0, 14), pri: cleanGun(l?.pri, 'pri'), sec: cleanGun(l?.sec, 'sec'), mel: WEAPONS[l?.mel]?.slot === 'mel' ? l.mel : 'pan', leth: Object.hasOwn(LETHAL, l?.leth) ? l.leth : 'dynamite', tact: Object.hasOwn(TACT, l?.tact) ? l.tact : 'can' }; }
 const curLoad = () => prof.loads[prof.cur] || prof.loads[0];
 if (prof.ver !== 2) { prof.ver = 2; for (const l of prof.loads) for (const k of ['mel', 'leth', 'tact']) prof.own[`${k}|${l[k]}`] = 1; }   // whatever you already carried stays yours
-prof.look = cleanLook(prof.look); prof.look.pres = prof.pres | 0;
+if (typeof prof.sk !== 'object' || !prof.sk) prof.sk = {}; prof.sk = cleanSk(prof.sk); if (!CLASSES[prof.cls]) prof.cls = 'assault'; prof.look = cleanLook(prof.look); prof.look.pres = prof.pres | 0;
 // one of a kind guns stay out of versus: you get the ordinary version there
 const plainLoad = (l) => { for (const s of ['pri', 'sec']) { const W = WEAPONS[l[s].w]; if (W.op) l[s] = { w: W.base, p: defParts() }; } return l; };
 fixLoads(); prof.plan = cleanPlan(prof.plan);

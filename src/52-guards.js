@@ -5,7 +5,7 @@ const _eye = V(), _tg = V();
 const LINES = {
   radio: ['Is that a radio?', 'Who is on channel four?', 'That bush is crackling', 'Copy that? Copy WHAT?'],
   notice: ['Hm?', 'Is someone there?', 'Is that bush breathing?', 'Hello?', 'Did you see that?'], hear: ['Huh?', 'What was that?', 'Who said that?', 'That sounded expensive'], can: ['Who is littering?', 'A can? At this hour?', 'Free can!'], bird: ['Stupid chicken', 'What is it, girl?', 'Quiet, Henrietta!'], music: ['Ooh, my song', 'Who is having a party?', 'That tune...'],
-  spot: ['HEY!', 'INTRUDER!', 'There they are!', 'Who are YOU?!', 'STOP RIGHT THERE'], gun: ['Gunfire!', 'SHOTS!', 'What was THAT?!'], body: ['MAN DOWN!', 'Greg?! GREG!', 'Is he napping again?!', 'Someone put Greg to sleep!'], wake: ['Wake up, sleepyhead', 'Greg, your break is over'], up: ['Who turned off the sky?', 'My head...', 'Where are my pants?!'],
+  spot: ['HEY!', 'INTRUDER!', 'There they are!', 'Who are YOU?!', 'STOP RIGHT THERE'], gun: ['Gunfire!', 'SHOTS!', 'What was THAT?!'], body: ['MAN DOWN!', 'Greg?! GREG!', 'Is he napping again?!', 'Someone put Greg to sleep!'], wake: ['Wake up, sleepyhead', 'Greg, your break is over'], bark: ['What is it, boy?', 'The dog has something!'], motor: ['Is that our jeep?', 'Who is driving?'], whistle: ['Was that a whistle?', 'Is that for me?'], up: ['Who turned off the sky?', 'My head...', 'Where are my pants?!'],
   door: ['Why is that door open?', 'I locked that!', 'Uh oh. The hut!'], fence: ['We had a fence here', 'That hole is new'], power: ['Who turned out the lights?', 'Not the generator again'], lost: ['Where did they go?', 'Spread out!', 'Check the grass!', 'They can\'t be far'], calm: ['Must be the wind.', 'Probably a goat.', 'Not paid enough for this.', 'I need a nap'], siren: ['Hit the siren!', 'I\'ll get the siren!', 'SIREN! NOW!'], miss: ['Hey, where did he go?', 'He was right behind me'], flank: ['Go around!', 'Cover me!', 'Push up!', 'Keep their heads down!'], fake: ['You\'re new. Papers?', 'Do I know you?', 'Nice shoes, private'],
 };
 const line = (g, k) => say(g, pick(LINES[k]));
@@ -15,13 +15,13 @@ const busy = (g) => g.state === 'combat' || g.state === 'siren';
 
 // how fast this guard is noticing this player, per second
 function sight(g, p) {
-  if (inAir(p)) p.airT = game.T; if (p.hid >= 0 || p.out || inAir(p) || game.T - (p.airT ?? -9) < 3.5) return 0;   // a moment to find your feet
+  if (inAir(p)) p.airT = game.T; if (p.ghostT > game.T && !busy(g)) return 0; if (p.hid >= 0 || p.out || inAir(p) || game.T - (p.airT ?? -9) < 3.5) return 0;   // a moment to find your feet
   // a story raid starts calm: whoever has not yet left the spot they arrived on, or fired, goes unnoticed unless a guard is right on them
   if (p.start) { if (game.alert || p.lastShot < 5 || Math.hypot(p.pos.x - p.start.x, p.pos.z - p.start.z) > 3) p.start = null; else if (g.pos.distanceTo(p.pos) > 5) return 0; } if (game.flyT > 0 && !busy(g)) return g.pos.distanceTo(p.pos) < 1.6 ? 0.8 : 0; const tower = g.plan.k === 'tower', alert = busy(g), range = (alert ? 44 : tower ? 36 : g.mood > 0 ? 30 : 25) * (0.8 + D().see * 0.2) * (game.power || alert || game.op ? 1 : 0.72), d = g.pos.distanceTo(p.pos); if (d > range) return 0;
   const face = Math.cos(angDiff(g.yaw + (g.headYaw || 0), yawTo(g.pos, p.pos))); if (face < (alert ? -0.2 : 0.42) && d > 1.25 && !(tower && p.lit)) return 0;
   _eye.copy(g.pos); _eye.y += 1.3; _tg.copy(p.pos); _tg.y += p.rag ? 0.35 : p.crouch ? 0.8 : 1.3; if (!canSee(_eye, _tg)) { if (p.crouch || d > 14) return 0; _tg.y -= 0.7; if (!canSee(_eye, _tg)) return 0; }
   if (p.dis && !alert) { if (p.sus > 0 && d < 20) return 2.2; const sharp = g.type === 'officer' || (g.mood > 0 && d < 7) || (p.dis === 1 && p.speed > 5 && d < 9); if (!sharp || d > 9) return 0; return ((0.42 * (1 - d / 10)) / (hasSkill(p, 'actor') ? 2 : 1)) * (p.dis === 2 ? 0.45 : 1) * D().see; }
-  let v = 1.85 * Math.pow(1 - d / range, 1.5) + 0.07; if (face < 0.75 && !alert) v *= 0.55; if (p.crouch || p.rag) { v *= 0.5 * (hasSkill(p, 'low') ? 0.75 : 1); if (inGrass(p.pos.x, p.pos.z) && d > 2.3) return v * (p.lit ? 0.4 : alert ? 0.2 : g.state === 'search' && d < 5 ? 0.35 : 0.03); }
+  let v = (!p.lit && hasSkill(p, 'dark') ? 0.8 : 1) * (!p.lit && !alert && shadeOf(p) ? (p.crouch ? 0.6 : 0.78) : 1) * 1.85 * Math.pow(1 - d / range, 1.5) + 0.07; if (face < 0.75 && !alert) v *= 0.55; if (p.crouch || p.rag) { v *= 0.5 * (hasSkill(p, 'low') ? 0.75 : 1); if (inGrass(p.pos.x, p.pos.z) && d > 2.3) return v * (p.lit ? 0.4 : alert ? 0.2 : g.state === 'search' && d < 5 ? 0.35 : 0.03); }
   if (p.lit) v = v * 2 + 0.9; if (p.sprint) v *= 1.35; if (p.bot) v *= alert ? 0.8 : 0.14; if (g.mood > 0) v *= 1.35; if (alert) v = v * 2.4 + 0.5; return v * D().see;
 }
 
@@ -54,6 +54,7 @@ function goCombat(g, p, at, txt) {
 
 // the whole camp's situation: shouting, sirens, search parties, reinforcements, calming down
 function directorStep(dt) {
+  rollStep(dt);
   game.contactT = (game.contactT ?? 99) + dt; const fight = guards.filter((g) => active(g) && busy(g)), look = guards.filter((g) => active(g) && g.state === 'search');
   game.alert = fight.length ? 2 : look.length || guards.some((g) => active(g) && g.state === 'investigate') ? 1 : 0; if (!game.alert) game.heat = Math.max(0, game.heat - dt * 0.018);
   if (fight.length && !game.siren && (game.sirT = (game.sirT || 0) + dt) > 4.6 * D().react + 1.4 && sirens.some((s) => !s.cut) && !guards.some((g) => active(g) && g.state === 'siren')) {
@@ -112,7 +113,7 @@ function searchFor(g, dt) {
   if (!g.spot) { const r = 5 + g.stateT * 0.55, o = guards.filter((q) => q !== g && q.spot).map((q) => q.spot), L2 = coverPts.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) < r + 3 && !o.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 4)); for (const z of GRASS) for (let i = 0; i < 2; i++) { const p = { x: rand(z.x0, z.x1), z: rand(z.z0, z.z1), grass: true }; if (Math.hypot(p.x - c.x, p.z - c.z) < r + 4) L2.push(p, p); } if (Math.random() < 0.14 * D().search) { const bi = boxes.findIndex((b) => Math.hypot(b.x - c.x, b.z - c.z) < r + 2 && !(b.n > 0 && false)); if (bi >= 0) { g.checkBox = bi; g.wait = 0; return; } } g.spot = L2.length ? pick(L2) : { x: c.x + rand(-r, r), z: c.z + rand(-r, r) }; g.wait = 0; }
   if (!g.wait && !walkTo(g, g.spot.x, g.spot.z, 2.9, dt)) { g.act = ''; g.headYaw = Math.sin(g.stateT * 2) * 0.6; if ((g.legT = (g.legT || 0) + dt) > 9) { g.legT = 0; g.spot = null; } return; }
   g.legT = 0; g.wait += dt; stand(g, dt); g.act = g.spot.grass ? 'poke' : 'peek'; g.headYaw = Math.sin(g.wait * 2.4) * 0.8; g.yaw += Math.sin(g.wait * 1.6) * dt * 1.4; if (g.spot.grass) for (const p of players.values()) if (!p.down && p.hid < 0 && d2(p.pos, g.pos) < 1.7) goCombat(g, p, p.pos, 'FOUND YOU!');
-  if (g.wait > 2.2) { g.spot = null; g.wait = 0; } if (g.stateT > (game.siren ? 60 : 26) * D().search) { setState(g, 'routine'); g.mood = 50; g.aware = 0; if (Math.random() < 0.5) line(g, 'calm'); }
+  if (g.wait > 2.2) { g.spot = null; g.wait = 0; } if (g.stateT > (game.siren ? 60 : 26) * D().search * (humans().some((q) => hasSkill(q, 'bored')) ? 0.65 : 1)) { setState(g, 'routine'); g.mood = 50; g.aware = 0; if (Math.random() < 0.5) line(g, 'calm'); }
 }
 function runSiren(g, dt) {
   const s = sirens[g.sir]; if (!s || s.cut || game.siren) { const t = g.target; setState(g, 'combat'); g.target = t; return; } if (d2(g.pos, s) > 1.15 && !(g.stateT > 25)) { walkTo(g, s.x, s.z + 0.8, 5, dt); g.act = ''; return; }
@@ -136,9 +137,9 @@ function fightStep(g, dt) {
 }
 const BURST = { grunt: [1, 0.95, 15], vet: [4, 0.1, 9], officer: [2, 0.32, 13], heavy: [9, 0.12, 11], sniper: [1, 1.9, 30] };   // burst, gap, damage
 function shoot(g, p, d, vis, dt, k = 1) {
-  g.fireT -= dt; if (!vis || !p || g.fireT > 0) return; const [n, gap, dmg] = BURST[g.type]; if (g.burst <= 0) g.burst = n; g.burst--; g.fireT = g.burst > 0 ? gap : rand(0.9, 1.9) * D().react + (n === 1 ? gap * 0.5 : 0.4);
+  g.fireT -= dt; if (!vis || !p || g.fireT > 0) return; const [n, gap, dmg] = foeBurst(g); if (g.burst <= 0) g.burst = n; g.burst--; g.fireT = g.burst > 0 ? gap : rand(0.9, 1.9) * D().react + (n === 1 ? gap * 0.5 : 0.4);
   const a = V(-Math.sin(g.yaw), 0, -Math.cos(g.yaw)).multiplyScalar(0.9).add(g.pos); a.y += g.crouch ? 0.75 : 1; const b = V(p.pos.x, p.pos.y + (p.crouch ? 0.55 : 0.85), p.pos.z); let c = clamp(0.6 - d * 0.0125 - p.speed * 0.036 - (p.crouch ? 0.1 : 0), 0.05, 0.6) * D().acc * k; if (g.type === 'sniper') c = clamp(0.75 - p.speed * 0.06, 0.15, 0.8) * D().acc; if (g.type === 'heavy') c *= 0.7; if (g.seenT > 0.2) c *= 0.5; if (g.stateT < 2) c *= 0.55; if (!canSee(a, b)) c = 0; if (p.rag) c *= 0.3;
-  const hit = Math.random() < c; if (!hit) b.add(V(rand(-1.2, 1.2), rand(-0.6, 1), rand(-1.2, 1.2))); cast({ t: 'shot', k: 'g', i: g.id, a: arr(a), b: arr(b), to: hit ? p.id : 0, w: GUN[g.type].w }); if (!hit) return;
+  const hit = Math.random() < c; if (!hit) b.add(V(rand(-1.2, 1.2), rand(-0.6, 1), rand(-1.2, 1.2))); cast({ t: 'shot', k: 'g', i: g.id, a: arr(a), b: arr(b), to: hit ? p.id : 0, w: foeGun(g.type).w }); if (!hit) return;
   if (p.sh > 0 && !p.rag && (p.shUp ? 1 : -1) * Math.cos(angDiff(p.yaw, yawTo(p.pos, g.pos))) > 0.3) { const n = dmg * D().dmg; p.sh = Math.max(0, p.sh - n); p.stats.block += n; cast({ t: 'shield', i: p.id, v: Math.round(p.sh), h: 1 }); return; }
   if (p.wp === 'mel' && p.load.mel === 'pan' && Math.cos(angDiff(p.yaw, yawTo(p.pos, g.pos))) > 0.55 && Math.random() < 0.65 && !p.rag) { cast({ t: 'fx', n: 'clang', p: arr(b) }); cast({ t: 'word', p: arr(b), s: 'CLANG!' }); award(p, 'PAN BLOCK', 15); } else hurtPlayer(p, dmg * rand(0.85, 1.2) * D().dmg, g.pos);
 }

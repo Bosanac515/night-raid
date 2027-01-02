@@ -22,7 +22,7 @@ const GUARDS2 = [
   { k: 'patrol', extra: 5, type: 'vet', pts: [[-29.4, -8, 'peek', 3], [-29.4, 18, 'peek', 3], [-13, 15, '', 1], [-13, -6.6, 'watch', 3]] }, { k: 'patrol', extra: 6, type: 'heavy', boss: 1, pts: [[0, -34, 'watch', 5], [-12, -48, 'lean', 4], [12, -40, 'smoke', 4]] }, { k: 'patrol', extra: 6, type: 'officer', pts: [[2, 19, 'watch', 4], [30, 16, 'peek', 3], [14, 7, 'smoke', 4]] },
 ];
 const BOSSES = ['BIG BOILER BERT', 'KETTLE KARL', 'RUSTY GUS', 'STEAMY DENNIS', 'IRON NORMAN'];
-const escOf = () => (game.esc ? ESC.find((e) => e.id === game.esc[0]) : null), escSt = () => escOf()?.st[game.esc[1]], rule = () => escSt()?.rule || {};
+const escOf = () => (game.esc ? ESC.find((e) => e.id === game.esc[0]) : null), escSt = () => escOf()?.st[game.esc[1]], rule = () => game.mod?.rule || escSt()?.rule || {};
 const mainOut = () => outOf(game.plan?.out), flag = (k) => !!game.fl[k];
 function spawnGuards() {
   let bosses = 0; for (const g of GUARDS2) { if (g.extra && g.extra > D().extra) continue; if (g.boss) bosses++; addGuard(rule().vets && !g.type && g.k !== 'nap' ? { ...g, type: 'vet' } : g); }
@@ -43,21 +43,22 @@ function tasks() {
   }
   const done = L2.every((q) => q.done); if (game.esc) add('leave', 'Get out by any exit', false, done ? EXITS.filter((e) => exitOpen(e)).map((e) => [e.x, 3, e.z]) : [], 'EXIT');
   if (!game.esc) { add('tow', `Silence the towers ${tow}/4`, tow > 3 || !game.power, tw(), 'TOWER', 1); add('sirens', `Cut the sirens ${cut}/2`, cut > 1, sr(), 'SIREN', 1); add('gen', 'Shut down the generator', !game.power, [[GEN.x, 2.3, GEN.z]], 'POWER', 1); add('radio', 'Smash the radio, so no heavy backup comes', F.radio, [[RADIO.x, 2.4, RADIO.z]], 'RADIO', 1); add('dump', 'Blow up the fuel dump, because it is there', F.dump, [[DUMP.x, 4.4, DUMP.z]], 'FUEL DUMP', 1); }
-  return L2;
+  modTasks(add); if (!game.esc) sideTasks(add); return game.mod?.only ? L2.filter((q) => /^[gs]\d/.test(q.id) || (q.id === 'need' && !modDone())).filter((q) => q.id !== 'need').concat(modDone() ? [{ id: 'leave', t: 'Get out by any exit', done: false, at: EXITS.map((e) => [e.x, 3, e.z]), tag: 'EXIT' }] : []) : L2;
 }
 const goalsDone = () => tasks().filter((q) => !q.opt && q.id !== 'leave').every((q) => q.done);
 function needAt() { const o = mainOut(); if (o.id === 'truck') { const c = fuelM.find((f) => f.by); return c ? [[TRUCK.x, 3.6, TRUCK.z]] : fuelM.filter((f) => !f.used).map((f) => [f.m.position.x, 1.6, f.m.position.z]); } return [{ boat: [CHAIN.x, 1.8, CHAIN.z - 2], plane: [FLAK.x, 4, FLAK.z], trail: [RAG.x, 2.8, RAG.z], gap: [CRACK.x, 4.4, CRACK.z] }[o.id]]; }
-const exitOpen = (e) => (e.id === 'trail' ? flag('trail') : e.id === 'gap' ? flag('gap') : e.id === mainOut().id && (flag('need') || !!game.esc));
+const exitOpen = (e) => (game.mod?.only && !game.op ? modDone() : e.id === 'trail' ? flag('trail') : e.id === 'gap' ? flag('gap') : e.id === mainOut().id && (flag('need') || !!game.esc));
 const nearExit = (p) => EXITS.find((e) => exitOpen(e) && Math.hypot(e.x - p.pos.x, e.z - p.pos.z) < (e.foot ? 4.6 : e.id === 'plane' ? 9 : 6.4));
 function setFlag(k, v = 1) { if (game.fl[k] === v) return; cast({ t: 'flag', k, v }); }
 function onFlag(m) {
-  game.fl[m.k] = m.v; if (game.op) opFlag(m); const at = { ledger: DESK, radio: RADIO, dump: DUMP, gap: CRACK, trail: RAG }[m.k]; if (m.k === 'ledger') { ledgerM.visible = false; toast(game.esc ? 'Got the book' : 'The ledger says the Captain is locked up in the motor pool'); sfx('unlock'); } if (m.k === 'radio') { radioM.rotation.z = 0.35; radioM.position.y = 0.1; if (at) { sfx('crack', V(at.x, 1, at.z)); burst(V(at.x, 1.2, at.z), 18, 5, ['#ffe05a', '#fff', '#5a6cb0'], 0.09, 0.8); } }
+  game.fl[m.k] = m.v; if (/^s\d/.test(m.k)) sideFlag(m); if (game.op) opFlag(m); const at = { ledger: DESK, radio: RADIO, dump: DUMP, gap: CRACK, trail: RAG }[m.k]; if (m.k === 'ledger') { ledgerM.visible = false; toast(game.esc ? 'Got the book' : 'The ledger says the Captain is locked up in the motor pool'); sfx('unlock'); } if (m.k === 'radio') { radioM.rotation.z = 0.35; radioM.position.y = 0.1; if (at) { sfx('crack', V(at.x, 1, at.z)); burst(V(at.x, 1.2, at.z), 18, 5, ['#ffe05a', '#fff', '#5a6cb0'], 0.09, 0.8); } }
   if (m.k === 'dump') { dumpG.visible = false; for (const s of dumpSolid) s.dead = true; buildNav(); } if (m.k === 'gap') { wallPanel.visible = false; wallPanel.userData.solid.dead = true; for (let i = 0; i < 26; i++) bit(V(CRACK.x + rand(-2, 2), rand(0.3, 3), CRACK.z), V(rand(-5, 5), rand(2, 8), rand(-7, 7)), rand(0.2, 0.55), pick(['#a89ae0', '#8a7cc4']), 2.6); buildNav(); toast('There is a hole in the wall now'); } if (m.k === 'trail') toast('The jungle trail is open');
   if (m.k === 'need') { const o = mainOut(); if (o.id === 'plane') { flakG.userData.top.rotation.x = 0.35; flakG.userData.top.position.y = -0.3; plane.visible = true; plane.position.copy(plane.userData.home); } if (o.id === 'boat') chainM.visible = false; banner('WAY OUT READY', o.n, LIME); sfx('sync'); } mapV++;
 }
 function needDone(p) { if (flag('need')) return; setFlag('need'); award(p, 'WAY OUT READY', 200); if (p) feed(who(p), ' got the way out ready'); }
 // what a blast does to the map
 function blastMap(p, src, big) {
+  evBlast(p, src); sideBlast(p, src);
   if (game.op) return opBlast(p);
   const near = (o, r) => Math.hypot(o.x - p.x, o.z - p.z) < r * Math.max(0.8, big); if (!flag('gap') && near(CRACK, 5)) { setFlag('gap'); award(src, 'NEW DOOR', 150); if (mainOut().id === 'gap') needDone(src); } if (!flag('need') && ((mainOut().id === 'plane' && near(FLAK, 5)) || (mainOut().id === 'boat' && near({ x: CHAIN.x, z: CHAIN.z - 2 }, 4)))) needDone(src); if (!flag('radio') && near(RADIO, 3.4)) { setFlag('radio'); award(src, 'RADIO SILENCE', 150); }
   if (!flag('dump') && near(DUMP, 7)) { setFlag('dump'); award(src, 'FIRE SALE', 300); feed(src ? who(src) : 'Someone', ' blew up the fuel dump'); heat(1.2); const run = game.run; for (let i = 0; i < 5; i++) setTimeout(() => { if (!game.on || game.run !== run || game.phase !== 'play') return; const q = V(DUMP.x + rand(-4, 4), 1, DUMP.z + rand(-4, 4)); hostBoom(q, src?.id, 'dynamite'); }, 140 + i * 230); }
@@ -69,11 +70,11 @@ function missionAct(p, m) {   // host side of everything you hold F for
   if (m.a === 'snip' && fences[i]?.alive && near(fences[i], 4)) { cast({ t: 'fence', i, q: 1 }); fenceGone(i); clues.push({ k: 'fence', x: fences[i].x, z: fences[i].z, seen: false }); award(p, 'SNIP SNIP', 25); }
   if (m.a === 'spike' && mainOut().id === 'plane' && near(FLAK, 4.4)) { needDone(p); noise(p.pos, 12, 'odd', p); } if (m.a === 'chain' && mainOut().id === 'boat' && near(CHAIN, 4.4)) { needDone(p); noise(p.pos, 9, 'odd', p); }
   if (m.a === 'grab' && fuelM[i] && !fuelM[i].by && !fuelM[i].used && near(fuelM[i].m.position)) cast({ t: 'fuel', i, by: p.id }); if (m.a === 'putdown') { const k = fuelM.findIndex((f) => f.by === p.id); if (k >= 0) cast({ t: 'fuel', i: k, by: 0, p: [r2(p.pos.x), 0, r2(p.pos.z)] }); } if (m.a === 'pour') { const k = fuelM.findIndex((f) => f.by === p.id); if (k >= 0 && near(TRUCK, 7)) { cast({ t: 'fuel', i: k, by: 0, used: 1 }); needDone(p); } }
-  if (m.a === 'stim' && !p.down) { p.hp = Math.min(100, p.hp + 60); p.regen = 0; cast({ t: 'fx', n: 'puff', p: arr(p.pos) }); } if (m.a === 'c4') c4All(p);
-  if (m.a === 'shield') { p.sh = clamp(+m.v || 0, 0, 320); cast({ t: 'shield', i: p.id, v: p.sh }); } if (m.a === 'op' && game.op) opAct(p, m); if (m.a === 'exit') { const e = game.op ? game.op.exit : EXITS[i]; if (e && exitOpen(e) && Math.hypot(e.x - p.pos.x, e.z - p.pos.z) < 11 && !p.out) goneBy(p, e); } if (m.a === 'self' && p.down && canSelf(p)) { p.selfN = 1; revive(p, null); feed(who(p), ' slapped themselves awake'); }
+  if (m.a === 'slap') { const q = players.get(m.i); if (q?.down && q !== p && d2(q.pos, p.pos) < 3.2) cast({ t: 'slapped', i: q.id, v: arr(V(rand(-1, 1) * 1.6, 1.3, rand(-1, 1) * 1.6)) }); return; } if (m.a === 'cls' || m.a === 'cap') { classAct(p, m); return; } if (m.a === 'stim' && !p.down) { p.hp = Math.min(100, p.hp + 60); p.regen = 0; cast({ t: 'fx', n: 'puff', p: arr(p.pos) }); } if (m.a === 'c4') c4All(p);
+  if (m.a === 'shield') { p.sh = clamp(+m.v || 0, 0, 320); cast({ t: 'shield', i: p.id, v: p.sh }); } if (m.a === 'op' && game.op) opAct(p, m); if (m.a === 'exit') { const e = game.op ? game.op.exit : EXITS[i]; if (e && exitOpen(e) && Math.hypot(e.x - p.pos.x, e.z - p.pos.z) < 11 && !p.out) goneBy(p, e); } if (m.a === 'self' && p.down && canSelf(p)) { p.selfN = (p.selfN || 0) + 1; revive(p, null); feed(who(p), ' slapped themselves awake'); }
   if (m.a === 'fly') callFly(p); if (m.a === 'undress') blowCover(p, true);
 }
-const canSelf = (p) => !p.selfN && ![...players.values()].some((q) => q !== p && !q.down && !q.out);
+const canSelf = (p) => (p.selfN || 0) < (hasSkill(p, 'second') ? 2 : 1) && ![...players.values()].some((q) => q !== p && !q.down && !q.out);
 function goneBy(p, e) {
   const hum = humans().filter((q) => q !== p && !q.out); p.stats.alt = e.id === mainOut().id ? 0 : 1; if (!hum.length) { leave(e.id); return; } cast({ t: 'gone', i: p.id, e: e.id }); feed(who(p), ` left by the ${e.n.toLowerCase().replace(/^the /, '')}`); for (const n of pows) if (n.leader === p.id) n.leader = hum[0].id;
 }
@@ -82,11 +83,11 @@ function callFly(p) { if (game.flyN <= 0 || game.flyT > 0) { if (!p.bot) tell(p.
 function missionStep(dt) {
   if (game.flyT > 0) { game.flyT -= dt; if (game.flyT <= 0) for (const g of guards) if (g.act === 'lookup') g.act = ''; } const R = rule(); if (game.T > 1 && R.siren && !game.sirDone) { game.sirDone = 1; game.everSiren = true; game.waveT = 16; game.contactT = 0; cast({ t: 'siren', on: 1 }); }
   if (R.time && game.T > R.time) return failWith('OUT OF TIME'); if (R.quiet && game.loud) return failWith('TOO LOUD'); if (R.ghost && game.spotted) return failWith('SOMEBODY SAW YOU');
-  if (game.op) opStep(dt);
+  modHost(dt); if (game.op) opStep(dt);
   for (const f of fuelM) if (f.by) { const p = players.get(f.by); if (!p || p.down || p.rag || p.out) cast({ t: 'fuel', i: fuelM.indexOf(f), by: 0, p: p ? [r2(p.pos.x), 0, r2(p.pos.z)] : [f.m.position.x, 0, f.m.position.z] }); }
 }
-function failWith(s) { if (game.failS) return; game.failS = s; const run = game.run; cast({ t: 'banner', a: s, b: 'The escalation is off', c: RED }); setTimeout(() => { if (game.on && game.run === run && game.phase === 'play') finish(false); }, 2200); }
-function onMissionKo(g, by, how) { if (game.op && g.plan.opI !== undefined && !opDone(g.plan.opI)) { setFlag('o' + g.plan.opI); award(by, 'TARGET DOWN', 300); } if (g.type === 'heavy') { cast({ t: 'flag', k: 'bosses', v: (game.fl.bosses || 0) + 1 }); if (by) by.stats.boss = (by.stats.boss || 0) + 1; } if (g.plan.cmd) { const q = escSt()?.goals.find((o) => o.k === 'cmd'); if (!q) { award(by, 'THE COMMANDANT', 150); return; } const pan = how === 'bonk' && by?.wp === 'mel' && by.load.mel === 'pan', ok = pan && (!q.dis || by.dis || by.wasDis); if (ok) setFlag('cmd'); else failWith(!pan ? 'WRONG KITCHENWARE' : 'NOT DRESSED FOR IT'); } }
+function failWith(s) { if (game.failS) return; game.failS = s; const run = game.run; cast({ t: 'banner', a: s, b: game.mod?.k === 'con' ? 'The contract is off' : 'The escalation is off', c: RED }); setTimeout(() => { if (game.on && game.run === run && game.phase === 'play') finish(false); }, 2200); }
+function onMissionKo(g, by, how) { if (g.plan.side !== undefined) sideWin(g.plan.side, by); if (game.op && g.plan.opI !== undefined && !opDone(g.plan.opI)) { setFlag('o' + g.plan.opI); award(by, 'TARGET DOWN', 300); } if (g.type === 'heavy') { cast({ t: 'flag', k: 'bosses', v: (game.fl.bosses || 0) + 1 }); if (by) by.stats.boss = (by.stats.boss || 0) + 1; } if (g.plan.cmd) { const q = escSt()?.goals.find((o) => o.k === 'cmd'); if (!q) { award(by, 'THE COMMANDANT', 150); return; } const pan = how === 'bonk' && by?.wp === 'mel' && by.load.mel === 'pan', ok = pan && (!q.dis || by.dis || by.wasDis); if (ok) setFlag('cmd'); else failWith(!pan ? 'WRONG KITCHENWARE' : 'NOT DRESSED FOR IT'); } }
 
 // ---- events on every screen
 function missionEvent(m) {

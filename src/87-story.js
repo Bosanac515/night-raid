@@ -52,8 +52,11 @@ function storyPick(i, quiet) {
   $('stNum').textContent = `Mission ${at + 1} of ${list.length} · ${opEra(o)[1]}`; $('stName').textContent = o.n; $('stWhere').textContent = `${o.place} · ${o.year}`; $('stBrief').textContent = open2 ? o.brief : `Finish ${list[at - 1]?.n || 'the one before'} to open this one.`;
   $('stJobs').replaceChildren(...(open2 ? opJobs(o) : []).map((j) => el('li', '', j)));
   const got = o.camp ? 0 : mastery(o.id); $('stMast').replaceChildren(...(o.camp || !open2 ? [] : [0, 1, 2, 3, 4].map((n) => el('i', n < got ? 'f' : '')))); $('stMast').title = `Mastery ${got} of 5`;
-  $('stKit').textContent = !open2 ? '' : o.camp ? 'Your own loadout. Choose your way in and out, or run it as an escalation.' : `Mastery ${got} of 5. Standard issue: ${ERA_KIT[o.era][2]}. Or bring a gun you bought, if it existed by then.`;
-  $('stBest').textContent = best ? `${'★'.repeat(Math.round(best.stars))}${'☆'.repeat(5 - Math.round(best.stars))}  ${best.rank} · ${DIFF[best.diff]?.n || ''}` : storyDone(o.id) ? 'Completed' : '';
+  $('stKit').textContent = !open2 ? '' : o.camp ? `Guns and gear from the ${o.era || 1945} era. Choose your way in and out, or run it as an escalation.` : `Mastery ${got} of 5. Standard issue: ${ERA_KIT[o.era][2]}. You can bring anything of yours from that era or older.`;
+  { const e = eraOfOp(o), up = topEra() > e, on = guest ? !!net.dn?.[4] : !!prof.bestG, g = $('stGear'); g.hidden = !open2 || !up; g.disabled = guest; g.textContent = on ? 'Best gear' : 'Era gear'; g.classList.toggle('on', on); g.onclick = () => { prof.bestG = on ? 0 : 1; sfx('mech', null, 'bolt'); changed(); storyPick(story.sel, true); if (net.role === 'host') pushRoster(); }; if (up && open2) $('stKit').textContent = on ? 'Best gear: your newest weapons. Time records and cases count, achievements do not.' : `Era gear: ${e} weapons or older. Everything counts.`; }
+  { const n = dogsFor(o.id, prof.diff); if (open2 && n) $('stKit').textContent += ` Guard dogs: ${n}. Dog treats or scent spray help.`; }
+  { const n = prof.side?.[o.id]; if (open2 && n) $('stKit').textContent += ` Side jobs done: ${n}.`; }
+  $('stBest').textContent = best ? `${'★'.repeat(Math.round(best.stars))}${'☆'.repeat(5 - Math.round(best.stars))}  ${best.rank} · ${DIFF[best.diff]?.n || ''}${best.te ? ` · best ${clock(best.te)}` : ''}${best.tb ? ` · ${clock(best.tb)} with best gear` : ''}` : storyDone(o.id) ? 'Completed' : '';
   $('stGo').hidden = $('stPick').hidden = guest; $('stSug').hidden = !guest; $('stSug').textContent = net.mySug?.op === o.id ? 'Suggested ✓' : 'Suggest this one'; $('stGo').disabled = $('stPick').disabled = !open2; $('stGo').textContent = !open2 ? 'LOCKED' : net.role === 'host' ? 'CHOOSE' : 'DEPLOY';
   const cards = [...$('stRail').querySelectorAll('button')]; cards.forEach((c, n) => c.classList.toggle('on', n === at)); const c = cards[at], rail = $('stRail'); if (c) requestAnimationFrame(() => rail.scrollTo({ left: c.offsetLeft - Math.min(rail.clientWidth * 0.3, 420), behavior: quiet ? 'auto' : 'smooth' }));
 }
@@ -103,5 +106,7 @@ function setupStory() {
   addEventListener('keydown', (e) => { if (screenNow !== 'menu' || tab !== 'story' || e.target.tagName === 'INPUT') return; if (e.code === 'ArrowRight' || e.code === 'KeyD') storyMove(1); if (e.code === 'ArrowLeft' || e.code === 'KeyA') storyMove(-1); });
 }
 // after a win: remember it, and say what comes next
-function storyWin(id, stars, rank, diff) { prof.ops ||= {}; const b = prof.ops[id]; if (!b || stars > b.stars) prof.ops[id] = { stars, rank, diff }; }
+const clock = (t) => `${(t / 60) | 0}:${String(Math.round(t) % 60).padStart(2, '0')}`;
+// stars, and two stopwatches: one for era gear and one for best gear
+function storyWin(id, stars, rank, diff, T, won) { prof.ops ||= {}; const b = prof.ops[id], n = !b || stars > b.stars ? { ...b, stars, rank, diff } : { ...b }, k = game.best ? 'tb' : 'te'; if (T > 0 && (!n[k] || T < n[k])) { if (n[k]) won?.push(['New best time', `${clock(T)}, was ${clock(n[k])}`, 0]); n[k] = T; } prof.ops[id] = n; }
 const storyNext = (id) => { const i = OPS.findIndex((o) => o.id === id); return i >= 0 && OPS[i + 1]?.chap === OPS[i].chap ? OPS[i + 1] : null; };

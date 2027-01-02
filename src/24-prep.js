@@ -20,6 +20,7 @@ function opSpots(A) {
   const inside = (x, z) => x >= -hw && x <= hw && z >= -hd && z <= hd, id = (x, z) => (Math.round(z) + hd) * W + Math.round(x) + hw;
   const fill = (x0, z0, x1, z1) => { for (let z = Math.max(-hd, Math.ceil(z0)); z <= Math.min(hd, Math.floor(z1)); z++) for (let x = Math.max(-hw, Math.ceil(x0)); x <= Math.min(hw, Math.floor(x1)); x++) bad[id(x, z)] = 1; };
   for (const s of A.solids) if (!s.dead && s.nav && s.y0 < 1.3 && s.y1 > 0.5) fill(s.x0 - 0.36, s.z0 - 0.36, s.x1 + 0.36, s.z1 + 0.36);
+  for (const e of M.evs || []) fill(e.x - 1.6, e.z - 1.6, e.x + 1.6, e.z + 1.6);
   for (const [x0, z0, x1, z1] of M.waters) fill(x0 - 0.6, z0 - 0.6, x1 + 0.6, z1 + 0.6);
   // flood out from beside the way out, so nothing walled off is ever offered
   const queue = [];

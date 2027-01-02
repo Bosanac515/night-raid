@@ -107,14 +107,14 @@ const VEH_SEAT = { heli: 1.0, boat: 0.55, truck: 1.1, plane: 1.1 };
 
 // ---- world building
 function buildOpWorld(id) {
-  const op = OPS.find((o) => o.id === id), L2 = LAND[op.land], K = kit(900 + OPS.indexOf(op) * 7); const [hw, hd] = op.half; K.hw = hw; K.hd = hd; const M = opMaker(K, op, L2), P = opGrown(M); op.build(P); opExtras(P, M, op);
+  const op = OPS.find((o) => o.id === id), L2 = LAND[op.land], K = kit(900 + OPS.indexOf(op) * 7); const [hw, hd] = op.half; K.hw = hw; K.hd = hd; const M = opMaker(K, op, L2), P = ((M.marks = []), opGrown(M, op)); op.build(P); opExtras(P, M, op);
   // the edge of the map: invisible, with scenery beyond it
   for (const [x, z, a, b] of [[0, -hd - 0.5, hw * 2 + 2, 1], [0, hd + 0.5, hw * 2 + 2, 1], [-hw - 0.5, 0, 1, hd * 2], [hw + 0.5, 0, 1, hd * 2]]) K.sol(x - a / 2, 0, z - b / 2, x + a / 2, 9, z + b / 2, { noClimb: true, see: false, shot: false });
   // ground, painted where paths, floors and water go
   const cs = 1, gx = hw * 2, gz = hd * 2, geo = new THREE.PlaneGeometry(gx, gz, gx / cs, gz / cs).toNonIndexed(); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position, col = [], tx = [], c = new THREE.Color(), rng = seeded(op.year); for (let i = 0; i < p.count; i += 6) { let x = 0, z = 0; for (let j = 0; j < 6; j++) { x += p.getX(i + j) / 6; z += p.getZ(i + j) / 6; } let q = (Math.floor(x / 5) + Math.floor(z / 5) + (rng() < 0.2 ? 1 : 0)) % 2 ? L2.a : L2.b; for (const r of M.paints) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) q = r[4]; c.set(q[0]).multiplyScalar(0.955 + rng() * 0.09); for (let j = 0; j < 6; j++) { col.push(c.r, c.g, c.b); tx.push(q[1]); } } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('tx', new THREE.Float32BufferAttribute(tx, 1)); geo.computeVertexNormals(); const ground = new THREE.Mesh(geo, MAT.world); ground.receiveShadow = true;
   const g = new THREE.Group(); g.add(ground); const far = new Build(5); far.t(op.land === 'sea' || op.land === 'beach' ? TX.stone : TX.leaf).box(0, -0.45, 0, 340, 0.6, 340, L2.far, { jit: 0 });
   if (op.land !== 'sea') for (let i = 0; i < 90; i++) { const a = rng() * TAU, r = 1.12 + rng() * 1.1, x = Math.cos(a) * (hw + 8) * r, z = Math.sin(a) * (hd + 8) * r; if (Math.abs(x) < hw + 3 && Math.abs(z) < hd + 3) continue; const h = 4 + rng() * 6; if (op.land === 'city') far.t(TX.stone).box(x, h / 2, z, 4 + rng() * 6, h, 4 + rng() * 6, WALLS[(rng() * 6) | 0], { jit: 0.1 }); else if (op.land === 'desert') far.t(TX.stone).ball(x, 0, z, 3 + rng() * 6, '#d0965a', { sy: 0.6, det: 0 }); else { far.t(TX.bark).cyl(x, h / 2, z, 0.16, 0.26, h, '#b0784a', { seg: 5 }); far.t(TX.leaf).ball(x, h + 0.4, z, 1.6 + rng(), op.land === 'forest' ? '#3a8a66' : '#2fb45a', { sy: 0.8, det: 0 }); } }
-  skyline(far, op.land, hw, hd); g.add(far.mesh(MAT.world, false)); g.add(K.B.mesh()); g.add(grassMesh(M.grass, GRASS_TINT[op.land], op.year)); const gl = K.G.mesh(MAT.glow, false); gl.receiveShadow = false; g.add(gl); for (const l of K.lights) g.add(l);
+  skyline(far, op.land, hw, hd); g.add(far.mesh(MAT.world, false)); g.add(chunked(K.B.geo(), MAT.world)); g.add(grassMesh(M.grass, GRASS_TINT[op.land], op.year)); const gl = K.G.mesh(MAT.glow, false); gl.receiveShadow = false; g.add(gl); for (const l of K.lights) g.add(l);
   const props = M.obj.map((o) => { if (!o.prop || o.k === 'free' || o.k === 'ko' || o.k === 'hold') return null; const m = opProp(o); g.add(m); const s = K.sol(o.x - 0.6, 0, o.z - 0.4, o.x + 0.6, 1, o.z + 0.4, { nav: false }); if (o.prop === 'jet' || o.prop === 'car' || o.prop === 'boat') Object.assign(s, { x0: o.x - 1.1, x1: o.x + 1.1, z0: o.z - 2.4, z1: o.z + 2.4, y1: 1.6 }); m.userData.solid = s; return m; });
   const ins = { id: 'op', n: op.in.n, d: '', kind: op.in.kind, x: op.in.x, z: op.in.z, yaw: op.in.yaw || 0 }, exit = { id: 'op', n: op.out.n, d: op.out.d || '', x: op.out.x, z: op.out.z, foot: 0 };
   const vIn = op.in.kind === 'ride' ? opVehicle(op.in.veh) : null, vOut = opVehicle(op.out.veh); if (vIn) g.add(vIn); g.add(vOut);
@@ -163,9 +163,9 @@ const opDone = (i) => !!game.fl['o' + i];
 const opOpen = (o) => o.after === undefined || [o.after].flat().every(opDone);
 function opTasks() {
   const O = game.op, out = [], add = (id, t, done, at, tag, opt) => out.push({ id, t, done: !!done, at, tag, opt });
-  O.obj.forEach((o, i) => { if (!opOpen(o)) return; const held = o.k === 'hold' ? ` ${Math.min(o.secs, game.fl['p' + i] || 0)}/${o.secs}s` : ''; let at = [[o.x, 2.4, o.z]]; if (o.k === 'ko') { const g = guards.find((q) => q.plan.opI === i); if (g) at = [[g.pos.x, g.pos.y + 2.5, g.pos.z]]; } add('o' + i, o.l + held, opDone(i), at, o.tag, o.opt); });
-  if (flag('need')) { if (pows.length) add('bring', `Get everyone aboard ${game.saved}/${pows.length}`, game.saved >= pows.length, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); add('leave', `Get to ${O.exit.n}`, false, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); }
-  return out;
+  modTasks(add); if (!game.mod?.only) O.obj.forEach((o, i) => { if (!opOpen(o)) return; const held = o.k === 'hold' ? ` ${Math.min(o.secs, game.fl['p' + i] || 0)}/${o.secs}s` : ''; let at = [[o.x, 2.4, o.z]]; if (o.k === 'ko') { const g = guards.find((q) => q.plan.opI === i); if (g) at = [[g.pos.x, g.pos.y + 2.5, g.pos.z]]; } add('o' + i, o.l + held, opDone(i), at, o.tag, o.opt); });
+  if (flag('need')) { if (pows.length && !game.mod?.only) add('bring', `Get everyone aboard ${game.saved}/${pows.length}`, game.saved >= pows.length, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); add('leave', `Get to ${O.exit.n}`, false, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); }
+  sideTasks(add); return out;
 }
 function opAct(p, m) {   // host: something you held F for
   const i = m.i | 0, o = game.op.obj[i]; if (!o || opDone(i) || !opOpen(o) || Math.hypot(o.x - p.pos.x, o.z - p.pos.z) > 4) return;
@@ -182,7 +182,7 @@ function opStep(dt) {
   // company: while there is shooting, or while you dig in
   const W = arena.M.waveAt; if (W.length && (game.alert > 1 || holding) && (O.waveT -= dt) <= 0 && O.waves < (holding ? 8 : 4)) { O.waveT = holding ? 14 : 26; O.waves++; const up = guards.filter(active).length, at = W[O.waves % W.length]; for (let k = 0; k < Math.min(2 + (game.diff > 1 ? 1 : 0), 30 - up); k++) { const g = addGuard({ k: 'raid', x: at[0] + (k - 1) * 1.1, z: at[1] + (k % 2), type: k === 2 || O.waves > 3 ? 'vet' : 'grunt' }); const t = nearestPlayer(g.pos); g.state = 'search'; g.lastSeen.copy(t?.pos || g.pos); g.plan = { k: 'post', x: g.pos.x, z: g.pos.z, yaw: 0, sweep: 1, acts: ['watch', 'peek'] }; } feed(['Reinforcements', RED], ' are on the way in'); }
   if (O.def.quiet) { if (game.alert > 1) O.loud += dt; else O.loud = Math.max(0, O.loud - dt * 0.5); if (O.loud > 12) failWith('THE ALARM IS UP'); }
-  if (!flag('need') && O.obj.every((o, i) => o.opt || opDone(i))) setFlag('need');
+  if (!flag('need') && !game.mod?.only && modDone() && O.obj.every((o, i) => o.opt || opDone(i))) setFlag('need');
 }
 function opFlag(m) {   // every screen: a job was done
   if (!game.op) return; if (m.k === 'need') { sfx('sync'); if (game.op.exit.veh === 'heli') { game.op.vOut.visible = true; game.op.landT = 0; sfx('plane'); } }
@@ -228,9 +228,4 @@ function opShots() {
   return [{ T: 5.5, ...look(0, 0, op.half[0] * 0.8, 34), h: `${op.n}, ${op.year}`, s: () => op.brief, tag: [] },
     { T: 4.6, ...look(first.x, first.z, 11, 11), h: 'The job', s: () => O.obj.filter((o) => !o.opt).map((o) => o.l).slice(0, 4).join('. ') + '.', tag: O.obj.slice(0, 4).map((o) => [o.tag, o.x, 3, o.z]) },
     { T: 4.6, ...look(O.exit.x, O.exit.z, 11, 9), h: 'The way out', s: () => `${O.exit.d} You go in with: ${ERA_KIT[op.era][2].toLowerCase()}.`, tag: [['WAY OUT', O.exit.x, 4, O.exit.z]] }];
-}
-// you take the tools of the time
-function eraLoad(load, era) {
-  const l = cleanLoad(load), [pri, sec] = ERA_KIT[era], old = (w) => (WEAPONS[w].era || 1945) <= era && !(era > 1945 && (w === 'garand' || w === 'colt'));   // the starter guns are swapped for the issue of the day (the old pistol stays where it is the issue)
-  if (!old(l.pri.w)) l.pri = { w: pri, p: defParts() }; if (!old(l.sec.w) && l.sec.w !== sec) l.sec = { w: sec, p: defParts() }; if (!old(l.mel)) l.mel = 'pan'; return l;
 }

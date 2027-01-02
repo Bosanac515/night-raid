@@ -28,7 +28,7 @@ function vsRoster(r) {   // humans first, then rivals until the room is as full 
   return out;
 }
 function startVersus(m) {
-  const v = cleanVs(m.v); clearMission(v.map); game.vs = { ...v, pre: 3.4, left: vsRules(v).time, ts: [0, 0], over: 0, round: 0, queue: [], snack: 0, snackT: 6 }; Object.assign(game, { phase: 'play', T: 0, alert: 1, diff: clamp(m.d | 0, 0, 3) }); skyU.red.value = 0;
+  const v = cleanVs(m.v); clearMission(v.map); game.vs = { mode: v.mode }; evReset(); carReset(); sideReset(); dogReset(); game.vs = { ...v, pre: 3.4, left: vsRules(v).time, ts: [0, 0], over: 0, round: 0, queue: [], snack: 0, snackT: 6 }; Object.assign(game, { phase: 'play', T: 0, alert: 1, diff: clamp(m.d | 0, 0, 3) }); skyU.red.value = 0;
   m.r.forEach((r, i) => { const p = addPlayer(r); p.team = MODES[v.mode].teams ? i % 2 : -1; if (MODES[v.mode].teams) { p.color = TEAMS[p.team][1]; p.char.dispose(); p.char = null; vsBody(p); } if (v.twist === 'big') p.char.headK = 1.65; Object.assign(p, { sc: 0, kn: 0, d: 0, lv: 0, lives: vsRules(v).lives || 0, out: false, prot: 0, streak: 0, br: null, spec: null }); });
   localReset(); hudReset(); if (isHost()) { if (v.mode === 'duel') { const l = [...players.values()]; game.vs.queue = l.slice(2).map((p) => p.id); l.forEach((p, i) => (p.out = i > 1)); vsDuelGun(); } for (const p of players.values()) vsSpawn(p, true); }
   if (v.mode === 'range') game.vs.pre = 0; vsArm(me); vsHudReset(); snackShow(false);

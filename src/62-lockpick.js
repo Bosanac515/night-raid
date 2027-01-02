@@ -32,16 +32,17 @@ function lockStep(dt, p, K) {
 
 // ===== The countdown ring and the lock panel =====
 function timerStep() {
+  if (me && game.on) jobHud();
   const k = me && !me.rag && !me.down ? L.pick : null, box = $('lock'); box.hidden = !k;
   if (k) {
     const pins = $('lockPins'); if (pins.children.length !== k.pins) pins.replaceChildren(...Array.from({ length: k.pins }, () => el('i')));
     [...pins.children].forEach((e, i) => e.classList.toggle('on', i < k.set));
     $('lockZone').style.left = k.at * 100 + '%'; $('lockZone').style.width = k.w * 100 + '%'; $('lockNeedle').style.left = k.x * 100 + '%'; box.dataset.hit = k.flash > 0.25 ? 'yes' : k.flash < -0.25 ? 'no' : '';
-    $('lockTip').textContent = `${inp.touch ? 'Tap USE' : 'Press F'} when the needle is in the green. Move to stop.`;
+    $('lockTip').textContent = prof.runs > 2 ? '' : `${inp.touch ? 'USE' : 'F'} in the green`;
   }
   // a ring that counts down whatever you are holding, or how long until your charge goes off
   const t = $('timer'); let left = 0, part = 0, hot = false, note = '';
-  if (!k && me && !me.rag && !me.out && game.phase === 'play' && L.act?.T >= 0.7 && L.actT > 0) { left = L.act.T - L.actT; part = L.actT / L.act.T; }
+  if (!k && !L.job && me && !me.rag && !me.out && game.phase === 'play' && L.act?.T >= 0.7 && L.actT > 0) { left = L.act.T - L.actT; part = L.actT / L.act.T; }
   else if (!k && me && game.phase === 'play') { let best = null; for (const q of plants) if (me.pos.distanceTo(q.m.position) < 14 && (!best || q.t < best.t)) best = q; if (best) { left = best.t; part = 1 - best.t / best.T; hot = true; note = 'GET CLEAR'; } }
   t.hidden = !(left > 0); if (t.hidden) return;
   t.classList.toggle('hot', hot); $('timerArc').style.strokeDashoffset = 126 * (1 - clamp(part)); $('timerN').textContent = left.toFixed(1); $('timerL').textContent = note;

@@ -71,6 +71,8 @@ const SFX = {
   slap: (o) => { hiss(o, 0.06, 1, 3200, 700); tone(o, 500, 200, 0.05, 0.4, 'triangle'); },
   snore: (o) => { hiss(o, 0.9, 0.1, 180, 420, 'bandpass', AC.currentTime, 4); },
   whistle: (o) => { tone(o, 1500, 2300, 0.16, 0.3, 'sine', AC.currentTime, 0.02); tone(o, 2300, 1500, 0.22, 0.3, 'sine', AC.currentTime + 0.2, 0.02); },
+  bark: (o) => { const t = AC.currentTime; for (const q of [0, 0.16]) { tone(o, 420, 190, 0.09, 0.7, 'sawtooth', t + q, 0.005); hiss(o, 0.07, 0.5, 1400, 500, 'bandpass'); } }, growl: (o) => { const t = AC.currentTime; for (let i = 0; i < 9; i++) tone(o, 88 + (i % 2) * 14, 76, 0.07, 0.4, 'sawtooth', t + i * 0.065); }, whine: (o) => { const t = AC.currentTime; tone(o, 900, 620, 0.35, 0.2, 'sine', t, 0.05); tone(o, 980, 560, 0.45, 0.2, 'sine', t + 0.45, 0.05); }, pant: (o) => { for (let i = 0; i < 5; i++) hiss(o, 0.06 + i * 0.001, 0.25, 1900, 900, 'bandpass'); }, bite: (o) => { hiss(o, 0.06, 0.9, 2200, 500); tone(o, 300, 120, 0.1, 0.6, 'sawtooth', AC.currentTime); },
+  motor: (o, k = 0) => { const t = AC.currentTime, f = 52 + k * 96; tone(o, f, f * 1.08, 0.2, 0.34, 'sawtooth', t); tone(o, f * 0.5, f * 0.52, 0.2, 0.3, 'square', t); }, door: (o) => { hiss(o, 0.05, 0.7, 900, 300); tone(o, 140, 70, 0.1, 0.5, 'square', AC.currentTime); },
   horn: (o) => { for (const f of [233, 294]) tone(o, f, f, 0.8, 0.5, 'sawtooth', AC.currentTime, 0.03); },
   hit: (o) => { tone(o, 1980, 1320, 0.045, 0.24, 'square'); hiss(o, 0.03, 0.22, 5200, 2600, 'bandpass'); tone(o, 240, 130, 0.05, 0.2, 'triangle'); },
   xp: (o) => { tone(o, 880, 880, 0.08, 0.14, 'triangle'); tone(o, 1320, 1320, 0.14, 0.14, 'triangle', AC.currentTime + 0.07); },

@@ -66,6 +66,7 @@ const MORE_LETHAL = {
 const MORE_TACT = {
   flash: { n: 'Flashbangs', c: 3, $: 600, d: 'Blinds everyone looking at it, you included' }, stun: { n: 'Stun grenades', c: 3, $: 700, d: 'Slows and dazes. Good before a takedown' },
   gas: { n: 'Tear gas', c: 2, $: 900, d: 'Coughing guards cannot aim or shout' }, stim: { n: 'Stims', c: 2, $: 1000, d: 'Patch yourself up at once', use: 1 },
+  treat: { n: 'Dog treats', c: 4, $: 300, d: 'Dogs stop for a snack. Pet one afterwards and it is yours' }, scent: { n: 'Scent spray', c: 2, $: 450, d: 'Dogs can hardly smell you for a minute', use: 1 },
   sensor: { n: 'Heartbeat sensor', c: 1, $: 1600, d: 'Shows everyone within 30 metres for a while', use: 1 }, decoy: { n: 'Firecrackers', c: 2, $: 500, d: 'Sounds like a gunfight where you are not' },
 };
 // what each old gun counts as

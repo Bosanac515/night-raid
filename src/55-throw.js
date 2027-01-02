@@ -52,6 +52,7 @@ function takeKnife() { if (L.lk === 'tknife') { if (L.leth >= LETHAL.tknife.c) r
 // ---- fire on the ground
 function fireAt(p, by) { fires.push({ p, by, t: 7.5, r: 2.7, n: 0 }); sfx('boom', p, 0.35); sfx('hiss', p); burst(p, 14, 5, ['#ffd02e', '#ff8a1c', '#ff4a3d'], 0.16, 0.9); if (isHost()) noise(p, 16, 'odd', players.get(by)); }
 function areaStep(dt) {
+  classStep(dt);
   if (isHost() && !game.vs) burnStep(dt);
   for (let i = fires.length - 1; i >= 0; i--) {
     const f = fires[i]; f.t -= dt; const r = f.r * clamp(f.t / 1.5); for (let n = 0; n < 2; n++) if (Math.random() < dt * 26) { const a = rand(TAU), q = Math.sqrt(Math.random()) * r; puff(V(f.p.x + Math.cos(a) * q, f.p.y + 0.2, f.p.z + Math.sin(a) * q), rand(0.3, 0.8), pick(['#ffd02e', '#ff8a1c', '#ff4a3d']), 0.5, V(0, rand(1, 2.4), 0), true); }
@@ -59,19 +60,20 @@ function areaStep(dt) {
   }
   for (let i = gases.length - 1; i >= 0; i--) {
     const s = gases[i]; s.t += dt; s.r = s.t < 10 ? damp(s.r, 4.4, 2, dt) : damp(s.r, 0, 1.5, dt); if (Math.random() < dt * 15) { const a = rand(TAU), k = Math.sqrt(Math.random()) * s.r; puff(V(s.p.x + Math.cos(a) * k, rand(0.3, 2), s.p.z + Math.sin(a) * k), rand(1, 1.9), pick(['#d8e85a', '#b8c83a', '#eef5a0']), 1.9, V(rand(-0.3, 0.3), 0.2, rand(-0.3, 0.3))); }
-    if (me && !me.down && !me.out && Math.hypot(me.pos.x - s.p.x, me.pos.z - s.p.z) < s.r) L.stunT = Math.max(L.stunT || 0, 0.9); if (isHost()) for (const e of [...guards, ...players.values()]) if (foeOf(s.by, e) && Math.hypot(e.pos.x - s.p.x, e.pos.z - s.p.z) < s.r) dazed(e, 1.4, 'gas'); if (s.t > 13) gases.splice(i, 1);
+    if (me && !me.down && !me.out && Math.hypot(me.pos.x - s.p.x, me.pos.z - s.p.z) < s.r) L.stunT = Math.max(L.stunT || 0, 0.9 * maskK()); if (isHost()) for (const e of [...guards, ...players.values()]) if (foeOf(s.by, e) && Math.hypot(e.pos.x - s.p.x, e.pos.z - s.p.z) < s.r) dazed(e, 1.4, 'gas'); if (s.t > 13) gases.splice(i, 1);
   }
 }
 // ---- dazed: cannot see, aim or shout for a while
 function dazed(e, t, why) {
   if (e.k === 'g') { if (e.ko || e.state === 'held') return; if (!(e.dazeT > 0)) { say(e, pick(why === 'gas' ? ['*cough*', 'My eyes!', '*hack* who *cough*'] : ['I CAN\'T SEE!', 'AAH! Bright!', 'Who turned on the sun?'])); } e.dazeT = Math.max(e.dazeT || 0, t * (e.type === 'heavy' ? 0.5 : 1)); } else if (e.bot) e.dazeT = Math.max(e.dazeT || 0, t);
 }
+const maskK = () => (hasSkill(me, 'mask') ? 0.5 : 1);
 function flashBang(p, by) {
   sfx('boom', p, 0.6); flashAt(p, 220); puff(p, 2.4, '#ffffff', 0.25, V(), true); if (isHost()) { noise(p, 26, 'gun', players.get(by)); for (const e of [...guards, ...players.values()]) if (foeOf(by, e) && e.pos.distanceTo(p) < 13 && canSee(p, e.char.pts[H])) dazed(e, 5, 'flash'); }
-  if (me && !me.down && !me.out) { const d = camera.position.distanceTo(p); if (d < 15 && canSee(p, camera.position.clone())) { const look = _b.subVectors(p, camera.position).normalize().dot(fwd()), k = clamp(1.25 - d / 16) * (look > 0.2 ? 1 : 0.35); L.flT = Math.max(L.flT || 0, 3.2 * k * armorOf(me, 'flash', 1)); L.flM = L.flT; } }
+  if (me && !me.down && !me.out) { const d = camera.position.distanceTo(p); if (d < 15 && canSee(p, camera.position.clone())) { const look = _b.subVectors(p, camera.position).normalize().dot(fwd()), k = clamp(1.25 - d / 16) * (look > 0.2 ? 1 : 0.35); L.flT = Math.max(L.flT || 0, 3.2 * k * armorOf(me, 'flash', 1) * maskK()); L.flM = L.flT; } }
 }
 function stunBang(p, by) {
-  sfx('boom', p, 0.5); puff(p, 2, '#9fe0ff', 0.3, V(), true); burst(p, 16, 7, ['#9fe0ff', '#fff'], 0.1, 0.7); if (isHost()) { noise(p, 18, 'gun', players.get(by)); for (const e of [...guards, ...players.values()]) if (foeOf(by, e) && e.pos.distanceTo(p) < 7.5) dazed(e, 6.5, 'stun'); } if (me && !me.down && !me.out && me.pos.distanceTo(p) < 7) L.stunT = Math.max(L.stunT || 0, 3.4);
+  sfx('boom', p, 0.5); puff(p, 2, '#9fe0ff', 0.3, V(), true); burst(p, 16, 7, ['#9fe0ff', '#fff'], 0.1, 0.7); if (isHost()) { noise(p, 18, 'gun', players.get(by)); for (const e of [...guards, ...players.values()]) if (foeOf(by, e) && e.pos.distanceTo(p) < 7.5) dazed(e, 6.5, 'stun'); } if (me && !me.down && !me.out && me.pos.distanceTo(p) < 7) L.stunT = Math.max(L.stunT || 0, 3.4 * maskK());
 }
 // stagger on the spot. true while it lasts
 function dazeStep(e, dt) { if (!(e.dazeT > 0)) return false; e.dazeT -= dt; e.pitch = Math.sin(game.T * 5 + e.id.length) * 0.3; e.yaw += Math.sin(game.T * 3.1 + (e.slot || e.id || 0)) * dt * 2.2; e.act = 'flail'; e.fireT = Math.max(e.fireT || 0, 0.7); if (Math.random() < dt * 5) { const a = game.T * 6; bit(V(e.pos.x + Math.cos(a) * 0.3, e.pos.y + 1.8, e.pos.z + Math.sin(a) * 0.3), V(0, 0.4, 0), 0.07, '#ffe05a', 0.5); } if (e.dazeT <= 0) e.act = ''; return true; }
