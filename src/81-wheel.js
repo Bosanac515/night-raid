@@ -17,7 +17,7 @@ function lookTarget() {
 const wheel = {
   on: null, x: 0, y: 0, sel: -1, who: null, items: [], t: 0,
   show(k) {
-    if (!can() || this.on) return; if (k === 'emote' && game.vs) { shout(); return; } this.on = k; this.x = this.y = 0; this.sel = k === 'order' ? 0 : -1; this.t = performance.now(); inp.fire = false; this.who = null;
+    if (!can() || this.on) return; if (k === 'emote' && game.vs && !rangeOn) { shout(); return; } this.on = k; this.x = this.y = 0; this.sel = k === 'order' ? 0 : -1; this.t = performance.now(); inp.fire = false; this.who = null;
     if (k === 'order') { const o = camera.position, d = fwd(); let bs = 0.99; for (const p of players.values()) if (p.bot && !p.down && !p.out) { const q = _a.subVectors(p.char.pts[SL], o), l = q.length(), s = q.dot(d) / l; if (l < 14 && s > bs) { bs = s; this.who = p.id; } } this.tg = lookTarget(); }
     if (k === 'emote') me.act === ''; this.build(); $('wheel').hidden = false; document.body.classList.toggle('inv', k === 'gear'); sfx('page');
   },

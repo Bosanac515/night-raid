@@ -205,6 +205,7 @@ class Char {
       case 'hands': { const q = Math.sin(t * 13) * 0.014; gm = 'away'; L = [-0.3, 1.5 + q, -0.06]; R = [0.3, 1.5 - q, -0.06]; hx = Math.sin(t * 17) * 0.008; break; }
       case 'cower': kn = 1; gm = 'away'; drop += 0.16; fl -= 0.16; L = [-0.1, 0.98, -0.2]; R = [0.1, 0.98, -0.2]; hx = Math.sin(t * 19) * 0.012; break;
       case 'zarm': { const q = Math.sin(t * 2.3) * 0.07; gm = 'away'; fl -= 0.14; hz = Math.sin(t * 1.3) * 0.14; hx = Math.sin(t * 2.1) * 0.05; L = [-0.17, 1.1 + q, -0.52]; R = [0.2, 1 - q, -0.5]; break; }
+      case 'insp': gm = 'insp'; pit = -0.32; hx = Math.sin(t * 1.15) * 0.04; turn = Math.sin(t * 1.15) * 0.08; break;
       case 'salute': gm = 'relax'; R = [0.2, lerp(0.7, 1.4, smooth(Math.min(1, t % 60))), -0.24]; hy = 0.02; break;
       case 'radio': gm = 'relax'; L = [-0.08, 1.24, -0.22]; hy -= 0.02; break;
       case 'point': gm = 'away'; R = [0.16, 1.02 + Math.sin(t * 6) * 0.02, -0.52]; turn = -0.2; break;
@@ -262,7 +263,7 @@ class Char {
     if (W && !this.mel) {
       if (this.pis) { [gx, gy, gz] = gm === 'aim' ? [0.05, 0.09, -0.42] : gm === 'sprint' ? [0.26, -0.2, -0.14] : gm === 'relax' ? [0.18, -0.34, -0.16] : [0.08, -0.06, -0.36]; gr = gm === 'aim' ? [pit, 0, 0] : gm === 'relax' ? [-1.1, 0.2, 0] : [pit - (gm === 'sprint' ? -0.7 : 0.35), 0.1, 0]; }
       else if (gm === 'aim') { [gx, gy, gz] = [0.13, 0.08, -0.2]; gr = [pit, 0, 0]; } else if (gm === 'relax') { [gx, gy, gz] = [0.1, -0.24, -0.22]; gr = [-0.5, 0.85, 0.15]; } else if (gm === 'shoulder') { [gx, gy, gz] = [0.2, -0.22, -0.16]; gr = [1.28, 0, -0.12]; }
-      else if (gm === 'sprint') { [gx, gy, gz] = [0.06 + Math.sin(this.ph) * 0.04, -0.1 + Math.abs(Math.cos(this.ph)) * 0.03, -0.26]; gr = [0.35, 0.95 + Math.sin(this.ph) * 0.1, -0.25]; } else if (gm === 'poke') { const q = Math.max(0, Math.sin(t * 6)); [gx, gy, gz] = [0.12, -0.1, -0.2 - q * 0.24]; gr = [-0.5, 0.05, 0]; }
+      else if (gm === 'sprint') { [gx, gy, gz] = [0.06 + Math.sin(this.ph) * 0.04, -0.1 + Math.abs(Math.cos(this.ph)) * 0.03, -0.26]; gr = [0.35, 0.95 + Math.sin(this.ph) * 0.1, -0.25]; } else if (gm === 'poke') { const q = Math.max(0, Math.sin(t * 6)); [gx, gy, gz] = [0.12, -0.1, -0.2 - q * 0.24]; gr = [-0.5, 0.05, 0]; } else if (gm === 'insp') { const q = Math.sin(t * 1.15), v2 = Math.sin(t * 0.58); [gx, gy, gz] = [0.0 + q * 0.03, 0.02 + v2 * 0.03, -0.34]; gr = [0.25 + v2 * 0.35, 0.95 + q * 0.5, -0.35 + q * 0.5]; }
       gr[2] -= ln * 0.32; const away = gm === 'away'; if (away !== this.gaway) { this.gaway = away; } if (s.rel > 0) { gr[0] += Math.sin(s.rel * Math.PI) * 0.35; gr[2] += Math.sin(s.rel * Math.PI) * 0.4; gz += 0.06; }
       if (away) { gx = 0.05; gy = -0.08; gz = 0.24; gr = [1.1, Math.PI / 2 + 0.2, 0]; } if (this.swing > 0) { const q = Math.sin((1 - this.swing) * Math.PI); gz -= q * 0.3; gr[2] += q * 0.8; gr[1] += q * 0.5; }
       this.gp.lerp(_a.set(mid.x + gx, mid.y + gy, mid.z + gz), 1 - Math.exp(-(away ? 9 : 16) * dt)); this.gq.slerp(eul(gr[0], gr[1], gr[2]), 1 - Math.exp(-14 * dt));

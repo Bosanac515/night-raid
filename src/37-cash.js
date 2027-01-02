@@ -8,7 +8,7 @@ const LTK = {
   case: { n: 'briefcase', u: 4, $: 2300, mk: (b) => b.t(TX.leather).box(0, 0.2, 0, 0.56, 0.38, 0.16, '#3a3350').t(TX.metal).box(0, 0.42, 0, 0.18, 0.04, 0.05, '#e8b848').box(-0.16, 0.3, 0.085, 0.06, 0.05, 0.02, '#e8b848').box(0.16, 0.3, 0.085, 0.06, 0.05, 0.02, '#e8b848') },
 };
 const LT_ROLL = ['wallet', 'cash', 'wallet', 'watch', 'cash', 'wallet', 'cash', 'jewel', 'watch', 'cash', 'case', 'wallet'], ROOM = 10;
-const ltPay = (id = game.opId, diff = game.diff) => (ERA_PAY[eraKey(eraOfOp(opDef(id)))] || 1) * DIFF_PAY[diff] * (opDef(id)?.heist && !opDef(id)?.setup ? 2.2 : 1), ltWorth = (k) => nice(LTK[k].$ * ltPay()), roomOf = (p) => ROOM + (hasSkill(p, 'pockets') ? 4 : 0), pouch = (p) => game.fl['po' + p.id] || [0, 0];
+const ltPay = (id = game.opId, diff = game.diff) => (ERA_PAY[eraKey(eraOfOp(opDef(id)))] || 1) * DIFF_PAY[diff] * (opDef(id)?.heist && !opDef(id)?.setup ? 2.2 : 1), ltWorth = (k) => nice(LTK[k].$ * ltPay()), roomOf = (p) => ROOM + (hasSkill(p, 'pockets') ? 4 : 0) + 2 * crewLv(p, 'load'), pouch = (p) => game.fl['po' + p.id] || [0, 0];
 // more people, more money on the table, and then you split it. Everybody does a little better for bringing friends
 const crewShare = (n) => 1 + 0.06 * (Math.max(1, n | 0) - 1), splitNote = (n) => (n > 1 ? `, split ${n} ways` : '');
 let cash = null;

@@ -3,7 +3,7 @@
 const SUNV = V(34, 58, 22).normalize(), _sh = V();
 function shadeOf(p) { const t = performance.now(); if (p.shT > t) return p.shade; p.shT = t + 220 + Math.random() * 60; _sh.set(p.pos.x, p.pos.y + (p.crouch ? 0.7 : 1.1), p.pos.z); p.shade = rayWorld(_sh, SUNV, 26, 'see') < 25.5; return p.shade; }
 // how visible you are, 0 to 1, from the same things guards look at
-function exposure(p) { if (p.hid >= 0 || p.ghostT > game.T) return 0; if (p.lit) return 1; let v = p.sprint ? 0.9 : p.speed > 0.5 ? 0.7 : 0.58; if (p.crouch) v *= 0.55; if (p.crouch && inGrass(p.pos.x, p.pos.z)) return 0.06; if (shadeOf(p)) v *= p.crouch ? 0.55 : 0.75; if (p.dis && p.sus <= 0) v *= 0.35; if (L.fireT > 0 || p.lastShot < 1) v = Math.max(v, 0.9); return clamp(v); }
+function exposure(p) { if (p.hid >= 0 || p.ghostT > game.T) return 0; if (p.lit) return 1; let v = p.sprint ? 0.9 : p.speed > 0.5 ? 0.7 : 0.58; if (p.crouch) v *= 0.55; if (p.crouch && inGrass(p.pos.x, p.pos.z)) return 0.06; if (shadeOf(p)) v *= p.crouch ? 0.55 : 0.75; if (p.dis && p.sus <= 0) v *= 0.35; if (L.fireT > 0 || p.lastShot < 1) v = Math.max(v, 0.9); return clamp(v * (1 - 0.1 * crewLv(p, 'snk'))); }
 // a short whistle: exactly one guard comes over to look, the others only shrug
 function whistleAt(p) {
   if ((p.whT || 0) > game.T) return; p.whT = game.T + 2; say(p, '♪', 0.4); cast({ t: 'fx', n: 'whistle', p: arr(p.pos) }); let best = null, bd = 15 * Math.min(1.3, D().hear); for (const g of guards) { if (!active(g) || busy(g) || g.state === 'nap' || g.plan.k === 'tower' || g.type === 'heavy') continue; const d = d2(g.pos, p.pos); if (d < bd) { bd = d; best = g; } }
