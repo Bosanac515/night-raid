@@ -188,7 +188,9 @@ class Char {
       case 'throw': { const q = A < 0.4 ? smooth(A / 0.4) : 1 - smooth((A - 0.4) / 0.25); gm = 'away'; R = A < 0.45 ? [0.36, lerp(0.9, 1.4, q), lerp(-0.1, 0.32, q)] : [lerp(0.36, 0.05, smooth((A - 0.45) * 4)), lerp(1.45, 0.75, smooth((A - 0.45) * 3)), -0.45]; L = [-0.24, 1.05, -0.36]; turn = A < 0.45 ? -0.45 * q : 0.35 * (1 - A); break; }
       case 'plate': { const q = Math.sin(A * Math.PI); L = [-0.08, lerp(0.5, 0.92, q), -0.3]; gm = 'relax'; pit = -0.3 * q; break; }
       case 'wake': turn = Math.sin(A * 9) * 0.3 * (1 - A); R = [0.2, 1.3, -0.12]; gm = 'away'; break;
-      case 'ride': gm = 'relax'; drop += 0.05 + Math.sin(t * 7) * 0.012; R = [0.3, 1.34, -0.05]; hx = Math.sin(t * 5) * 0.02; break;
+      case 'ride': sit = true; gm = 'away'; hx = Math.sin(t * 5) * 0.015; hy = Math.sin(t * 9) * 0.006; L = [-0.2, 0.5, -0.34]; R = [0.2, 0.5, -0.34]; break;
+      case 'rope': { const q = Math.sin(t * 8) * 0.04; gm = 'away'; drop -= 0.03; L = [-0.05, 1.5 + q, -0.2]; R = [0.05, 1.28 - q, -0.22]; fl -= 0.05; break; }
+      case 'brace': gm = 'relax'; drop += 0.05 + Math.sin(t * 7) * 0.012; R = [0.3, 1.34, -0.05]; hx = Math.sin(t * 5) * 0.02; break;
       case 'lookup': gm = 'relax'; pit = 0.75; L = [-0.12, 1.42, -0.26]; hz = 0.06; break;
       case 'vent': gm = 'away'; { const q = Math.sin(t * 26) * 0.03; L = [-0.55, 1.2 + q, -0.1]; R = [0.55, 1.2 - q, -0.1]; hy = -0.04; } break;
       case 'salute': gm = 'relax'; R = [0.2, lerp(0.7, 1.4, smooth(Math.min(1, t % 60))), -0.24]; hy = 0.02; break;

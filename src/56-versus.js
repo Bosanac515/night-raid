@@ -45,9 +45,21 @@ function vsArm(p, refill = true) {   // your own hands
   if (p !== me) return; const v = game.vs, W = statOf(me); if (refill) for (const s of ['pri', 'sec']) { const G = gunStats(me.load[s]); L.am[s] = v.mode === 'bullet' ? [s === 'sec' ? 1 : 0, 0] : [G.mag, G.res]; } L.lk = LETHAL[me.load.leth] ? me.load.leth : 'dynamite'; L.tk = TACT[me.load.tact] ? me.load.tact : 'can'; L.bag = {}; L.plates = 0; L.leth = v.twist === 'boom' ? 99 : ['gun', 'duel', 'bullet'].includes(v.mode) ? 0 : 1; L.tact = ['gun', 'bullet'].includes(v.mode) ? 0 : 1; L.reT = 0; L.cyc = 0; L.draw = 0.3; inp.fire = false; vmRefresh(); return W;
 }
 // ---- spawning: far from trouble, out of sight
+// plus open ground all over the map, so you never come back in the same few places
+function vsSpots() {
+  if (arena.spotsV === navVersion) return arena.K.spawns2; arena.spotsV = navVersion; const K = arena.K, [hw, hd] = arena.half, out = K.spawns.map((s) => ({ ...s, own: 1 })), f = flow(K.spawns[0].x, K.spawns[0].z);
+  const bad = (x, z) => K.belts.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1) || inSlick(x, z) || (K.mill && Math.abs(z - K.mill.z) < 2.5 && Math.abs(x) < K.mill.R + 1);
+  for (let z = -hd + 2; z < hd - 1; z += 1.5) for (let x = -hw + 2; x < hw - 1; x += 1.5) { if (!openAt(x, z, 0.7) || f[cell(x, z)] === 65535 || bad(x, z) || out.some((s) => Math.hypot(s.x - x, s.z - z) < 4)) continue; out.push({ x, z, yaw: Math.atan2(x, z), team: -1 }); }
+  return (K.spawns2 = out.filter((s) => openAt(s.x, s.z, 0.4)));
+}
 function vsSpot(p) {
-  const foes = [...players.values()].filter((q) => isFoe(q, p) && !q.down && !q.out && q.placed), v = vsM(); let best = null, bs = -1e9;
-  for (const s of arena.K.spawns) { let sc = Math.random() * 3; if (v.teams && game.T < 1 && s.team !== p.team) sc -= 60; let near = 99; for (const f of foes) { const d = Math.hypot(f.pos.x - s.x, f.pos.z - s.z); near = Math.min(near, d); if (d < 26 && canSee(_sa.set(s.x, 1.2, s.z), _sb.set(f.pos.x, f.pos.y + 1.2, f.pos.z))) sc -= 9; } for (const q of players.values()) if (q !== p && q.placed && !q.down && Math.hypot(q.pos.x - s.x, q.pos.z - s.z) < 1.6) sc -= 40; sc += Math.min(near, 20); if (sc > bs) { bs = sc; best = s; } } return best || arena.K.spawns[0];
+  const foes = [...players.values()].filter((q) => isFoe(q, p) && !q.down && !q.out && q.placed), v = vsM(), start = game.T < 1, all = vsSpots(), pool = start && v.teams ? all.filter((s) => s.own && s.team === p.team) : all; let best = null, bs = -1e9; p.spots ||= [];
+  for (const s of pool.length ? pool : all) {
+    let sc = Math.random() * 7, near = 60; for (const f of foes) { const d = Math.hypot(f.pos.x - s.x, f.pos.z - s.z); near = Math.min(near, d); if (d < 42 && canSee(_sa.set(s.x, 1.2, s.z), _sb.set(f.pos.x, f.pos.y + 1.2, f.pos.z))) { sc -= 22; if (Math.cos(Math.atan2(f.pos.x - s.x, f.pos.z - s.z) - f.yaw) > 0.5) sc -= 8; } }
+    for (const q of players.values()) if (q !== p && q.placed && !q.down) { const d = Math.hypot(q.pos.x - s.x, q.pos.z - s.z); if (d < 1.6) sc -= 60; else if (v.teams && q.team === p.team && d < 14) sc += 3; }
+    sc += Math.min(near, 26) * 1.3; if (near < 9) sc -= 40; const i = p.spots.findIndex((q) => Math.hypot(q.x - s.x, q.z - s.z) < 6); if (i >= 0) sc -= 16 - i * 3; if (s.usedT && game.T - s.usedT < 4) sc -= 14; if (sc > bs) { bs = sc; best = s; }
+  }
+  best ||= arena.K.spawns[0]; best.usedT = game.T; p.spots.unshift(best); p.spots.length = Math.min(4, p.spots.length); return best;
 }
 const _sa = V(), _sb = V(), VS_HP = 150, VS_BACK = 3;
 // face the way that is open, leaning towards the middle, never a wall

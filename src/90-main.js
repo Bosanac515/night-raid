@@ -2,7 +2,7 @@
 campExtras();
 let grT = 0, upHold = 12, triedUp = false, lastT = 0, fpsA = 60, fpsT = 0, menuTm = 0;
 function simStep(dt) {
-  if (game.phase !== 'brief') game.T += dt; else if (!isHost()) game.briefT += dt; dynStep(dt); plantStep(dt); dropStep(dt); if (game.phase === 'play' && me) localStep(dt);
+  if (game.phase !== 'brief') game.T += dt; else if (!isHost()) game.briefT += dt; vehicleStep(dt); dynStep(dt); plantStep(dt); dropStep(dt); if (game.phase === 'play' && me) localStep(dt);
   if (isHost()) hostStep(dt); if (!game.on) return; if (me) { bodiesStep(dt); lightStep(dt); } netStep(dt);
 }
 function frame(now) { requestAnimationFrame(frame); const raw = Math.min(0.25, (now - lastT) / 1000 || 0.016); lastT = now; draw(Math.min(raw, 0.05), raw); }

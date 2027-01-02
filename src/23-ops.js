@@ -91,11 +91,7 @@ function opProp(o) {
 function opVehicle(kind) {
   const g = new THREE.Group(), b = new Build(63), gl = new Build(64), rot = [];
   if (kind === 'heli') {
-    b.t(TX.metal).box(0, 0.86, 0, 2.2, 0.16, 3.8, '#56704a').box(0, 2.62, 0.2, 2.2, 0.3, 3.2, '#56704a').wedge(0, 1.55, -2.5, 2.2, 1.4, 1.2, 0.7, 1.4, '#62805a').box(0, 1.7, 2.15, 2.1, 1.6, 0.5, '#4a6240').box(0, 1.9, 4.4, 0.5, 0.5, 4.2, '#56704a').box(0, 2.6, 6.4, 0.12, 1.6, 0.8, '#d8483a').cyl(0, 2.95, 0, 0.14, 0.2, 0.5, '#20243f', { seg: 6 });
-    for (const x of [-1, 1]) { b.t(TX.metal).cyl(x * 1.05, 0.16, 0, 0.08, 0.08, 4.2, '#30383c', { seg: 6, rx: Math.PI / 2 }); for (const z of [-1.2, 1.2]) b.cyl(x * 1, 0.5, z, 0.06, 0.06, 0.8, '#30383c', { seg: 5, rz: x * 0.3 }); b.box(x * 1.05, 1.74, -1.55, 0.1, 1.6, 0.12, '#4a6240'); }
-    gl.box(0, 1.85, -2.86, 1.5, 0.5, 0.06, '#8fe8ff', { rx: -0.4, jit: 0 });
-    const r = new Build(65); r.t(TX.flat).box(0, 0, 0, 10, 0.05, 0.34, '#20243f').box(0, 0, 0, 0.34, 0.05, 10, '#20243f'); const m = r.mesh(MAT.prop); m.position.y = 3.24; g.add(m); rot.push([m, 'y']);
-    const t = new Build(66); t.t(TX.flat).box(0, 0, 0, 0.05, 1.8, 0.2, '#20243f'); const tm = t.mesh(MAT.prop); tm.position.set(0.34, 2.5, 6.4); g.add(tm); rot.push([tm, 'x']);
+    heliBody(b, gl, g, rot);
   } else if (kind === 'boat') {
     b.t(TX.metal).box(0, 0.3, 0, 2.8, 0.4, 6, '#5a6a8a').box(-1.4, 0.8, 0, 0.18, 0.8, 6, '#6a7a9a').box(1.4, 0.8, 0, 0.18, 0.8, 6, '#6a7a9a').box(0, 0.8, 3, 2.9, 0.8, 0.18, '#6a7a9a').wedge(0, 0.65, -3.5, 2.6, 1.1, 1, 0.5, 1, '#6a7a9a').t(TX.leather).box(0, 1.1, 3.35, 0.6, 1, 0.5, '#20243f');
   } else if (kind === 'truck') {
@@ -202,14 +198,9 @@ function opFind(at, fast) {   // what F does where you stand
 
 // ---- vehicles and arrivals
 const opSeat = (v, i, veh) => V(v.position.x + ((i % 3) - 1) * 0.66, v.position.y + VEH_SEAT[veh], v.position.z - 1.1 + ((i / 3) | 0) * 0.82);
-function opIntroStep(p, s) {   // riding in
-  const O = game.op, veh = O.def.in.veh; p.act = 'ride'; p.pos.copy(opSeat(O.vIn, p.slot % 6, veh)); if (p !== me) p.yaw = O.ins.yaw;
-  else if (p.in && !p.in.aimed) { p.in.aimed = true; me.yaw = veh === 'boat' ? O.ins.yaw : Math.PI / 2; me.pitch = -0.12; }   // look out of the open side
-  if (game.T > 8.4) introEnd(p);
-}
 function opVehicles(dt) {
   const O = game.op, T = game.T; for (const v of [O.vIn, O.vOut]) if (v?.visible) for (const [m, a] of v.userData.rot || []) m.rotation[a] += dt * 26;
-  if (O.vIn && game.phase === 'play' && T < 16) { O.vIn.visible = true; const d = O.def.in, k = clamp(T / 7.6), away = clamp((T - 10) / 6), v = O.vIn; if (d.veh === 'heli') v.position.set(O.ins.x + away * away * 40, lerp(34, 0, smooth(k)) + away * 40, O.ins.z + lerp(44, 0, 1 - (1 - k) ** 2) + away * 30); else if (d.veh === 'boat') v.position.set(O.ins.x, -0.1 + Math.sin(T * 2) * 0.04, O.ins.z + (1 - (1 - (1 - k) ** 2)) * 26); else v.position.set(O.ins.x, 0, O.ins.z + (1 - k) ** 2 * 30); if (T > 15.8) v.visible = false; if (d.veh === 'heli' && T < 12 && Math.random() < dt * 24 && v.position.y < 9) puff(V(O.ins.x + rand(-6, 6), 0.3, O.ins.z + rand(-6, 6)), rand(0.6, 1.3), '#e8d0a0', 0.8, V(0, 0.8, 0)); }
+  if (O.vIn) rideInStep(dt);
   if (O.landT !== undefined && game.phase !== 'leave') { O.landT += dt; const k = clamp(O.landT / 6); O.vOut.position.set(O.exit.x, lerp(46, 0, smooth(k)), O.exit.z + (1 - k) ** 2 * 40); if (k < 1 && k > 0.6 && Math.random() < dt * 24) puff(V(O.exit.x + rand(-6, 6), 0.3, O.exit.z + rand(-6, 6)), rand(0.6, 1.3), '#e8d0a0', 0.8, V(0, 0.8, 0)); }
 }
 function opLeaveMove(dt) {
