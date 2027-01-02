@@ -30,9 +30,9 @@ async function netUnlock() {
   const i = $('netKey'), m = $('netMsg'), word = i.value.trim(); if (!word) { m.textContent = 'Type the key first.'; return; } m.textContent = 'Checking…';
   try { const r = await ask('unlock', { word }); if (r.ok) { role = r.role; store.set('online', 1); i.value = ''; m.textContent = ''; showOnline(); drawBans(); drawUse(); } else m.textContent = r.banned ? 'This connection is banned. Only the owner can lift it.' : `${r.error || 'That did not work.'}${r.left ? ` ${r.left} ${r.left === 1 ? 'try' : 'tries'} left before a ban.` : ''}`; } catch { m.textContent = 'Could not reach the server.'; }
 }
-async function netLock() { try { await ask('lock', {}); } catch { /* forget it here anyway */ } role = null; store.set('online', 0); showOnline(); }
+async function netLock() { if (acct.email) { googleOut(); return; } try { await ask('lock', {}); } catch { /* forget it here anyway */ } role = null; store.set('online', 0); showOnline(); }
 if (onHttp) fetch('server.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then(async (j) => {
-  ownServer = j?.night === 1; if (ownServer && store.get('online', 0)) { try { const h = await ask('hello'); role = h.role || null; if (!role) store.set('online', 0); } catch { /* offline: stays off until next time */ } } showOnline(); drawBans();
+  ownServer = j?.night === 1; if (ownServer && store.get('online', 0)) { try { const h = await ask('hello'); role = h.role || null; if (!role) store.set('online', 0); acctHello(h).catch(() => {}); } catch { /* offline: stays off until next time */ } } showOnline(); drawBans();
 });
 const ICE = { iceServers: Q.has('noice') ? [] : [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] };
 class Ears { constructor() { this.h = {}; } on(k, f) { (this.h[k] ||= []).push(f); return this; } emit(k, ...a) { for (const f of this.h[k] || []) f(...a); } }

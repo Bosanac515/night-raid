@@ -14,7 +14,20 @@ A co-op raid game that runs in the browser, for friends.
    it blocks the WebSocket the game plays over.
 3. Open https://offthebooks.bosatek.com (the old https://raid.bosatek.com still works)
 
-Never put either word in this repo. Every push to `main` updates the game.
+### Google sign-in (optional, replaces typing a word)
+
+1. Google Cloud console → **Google Auth Platform** → Branding (name it Off the Books), then Clients →
+   Create client → **Web application**. Authorized JavaScript origins: `https://offthebooks.bosatek.com`.
+   No redirect address is needed. Then Audience → **Publish app**.
+2. Back in the Worker, add three secrets:
+   - `GOOGLE_ID`: the client ID Google gives you (ends in `.apps.googleusercontent.com`).
+   - `HOST_EMAILS`: your own Gmail address. Can host and lift bans.
+   - `FRIEND_EMAILS`: friends' Gmail addresses, separated by commas. Can join.
+   Taking an address off a list signs that person out.
+
+Signed-in players also get their progress saved, so it follows them to any computer. The words keep working.
+
+Never put a word or anyone's email in this repo. Every push to `main` updates the game.
 
 ## Who can do what
 

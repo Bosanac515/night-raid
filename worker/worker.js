@@ -2,6 +2,10 @@
 // This code only runs for online play. Two words, both set as secrets:
 //   HOST_WORD   yours alone: lets you start a game, join one, and lift bans
 //   SQUAD_WORD  your friends': lets them join a game you started
+// Or sign in with Google, with three more secrets. People on the lists need no word at all:
+//   GOOGLE_ID      the client ID from Google (ends in .apps.googleusercontent.com)
+//   HOST_EMAILS    yours, FRIEND_EMAILS theirs. Commas between them
+// Signed-in people also get their progress kept here, so it follows them to another computer.
 // Three wrong words from one address bans it for good. Only the owner can lift a ban.
 // One room = one Durable Object that keeps nothing. One "gate" object remembers sign-ins, bans and how much of today's
 // free allowance is gone. Online play switches itself off at 98% of it, until midnight UTC.
@@ -10,7 +14,7 @@ import { DurableObject } from 'cloudflare:workers';
 // Cloudflare's free plan per day: 100,000 requests (100 game messages count as 5) and 13,000 GB-seconds of awake rooms
 const STOP = 0.98, FREE = 100000, FREE_GBS = 13000, ROOM_GB = 0.128, PING_MS = 45000, TELL = 1000;
 const today = () => new Date().toISOString().slice(0, 10);
-const enc = new TextEncoder(), MAX_PLAYERS = 8, MAX_BYTES = 131072, KEEP = 60 * 60 * 24 * 60, STRIKES = 3, LONGEST = 200;
+const enc = new TextEncoder(), MAX_PLAYERS = 8, MAX_BYTES = 131072, KEEP = 60 * 60 * 24 * 60, STRIKES = 3, LONGEST = 200, SAVE_MAX = 180000;
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 async function mark(word, salt) { const k = await crypto.subtle.importKey('raw', enc.encode(word), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return hex(await crypto.subtle.sign('HMAC', k, enc.encode(salt))); }
 const tidy = (s) => String(s || '').trim().toLowerCase().slice(0, LONGEST);
@@ -31,10 +35,28 @@ async function words(env) {
   return { owner: host && host !== squad ? await mark(host, 'night-raid-owner-v2') : null, friend: squad ? await mark(squad, 'night-raid-friend-v2') : null, unban: env.UNBAN ? await mark(tidy(env.UNBAN), 'night-raid-unban') : '' };
 }
 
+// ---- Google: check the signed note their sign-in button hands over. Nothing in it is believed until the signature is
+const list = (s) => String(s || '').toLowerCase().split(/[\s,;]+/).filter((e) => e.includes('@')).slice(0, 60);
+const roleFor = (env, email) => (list(env.HOST_EMAILS).includes(email) ? 'owner' : list(env.FRIEND_EMAILS).includes(email) ? 'friend' : null);
+const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)), part = (s) => JSON.parse(new TextDecoder().decode(b64(s)));
+let certs = { at: 0, keys: [] };
+async function googleKeys(env, kid) {
+  if (Date.now() < certs.at && certs.keys.some((k) => k.kid === kid)) return certs.keys;
+  const r = await fetch(env.GOOGLE_CERTS || 'https://www.googleapis.com/oauth2/v3/certs'); if (!r.ok) throw new Error('certs'); const age = Number(/max-age=(\d+)/.exec(r.headers.get('Cache-Control') || '')?.[1] || 3600);
+  certs = { at: Date.now() + Math.min(age, 86400) * 1000, keys: (await r.json()).keys || [] }; return certs.keys;
+}
+async function googleUser(env, token) {
+  const p = String(token || '').split('.'); if (p.length !== 3 || token.length > 4000) return null; const head = part(p[0]), body = part(p[1]); if (head.alg !== 'RS256') return null;
+  const jwk = (await googleKeys(env, head.kid)).find((k) => k.kid === head.kid); if (!jwk) return null; const key = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64(p[2]), enc.encode(p[0] + '.' + p[1])))) return null; const now = Date.now() / 1000;
+  if (body.aud !== String(env.GOOGLE_ID).trim() || !['accounts.google.com', 'https://accounts.google.com'].includes(body.iss) || !(body.exp > now - 30) || body.iat > now + 300 || !body.sub) return null;
+  const email = String(body.email || '').toLowerCase(); return { sub: String(body.sub), email, sure: body.email_verified === true && (email.endsWith('@gmail.com') || !!body.hd) };
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), path = url.pathname, room = /^\/room\/([A-Z]{4})$/.exec(path);
-    if (!room && !['/hello', '/unlock', '/lock', '/bans', '/unban', '/usage'].includes(path)) return new Response('Not found', { status: 404 });
+    if (!room && !['/hello', '/unlock', '/lock', '/bans', '/unban', '/usage', '/google', '/save'].includes(path)) return new Response('Not found', { status: 404 });
     const gate = env.GATE.getByName('gate'), w = await words(env), ip = address(req);
     // only our own page may send anything, so another site cannot spend someone's tries for them
     const origin = req.headers.get('Origin'); if (origin && origin !== url.origin) return new Response('Wrong place', { status: 403 });
@@ -55,10 +77,23 @@ export default {
       return json({ role }, 200, { 'Set-Cookie': setCookie(url, token, KEEP) });
     }
 
+    if (path === '/google' && req.method === 'POST') {
+      if (!env.GOOGLE_ID) return json({ error: 'Google sign-in is not set up yet.' }, 503); if (Number(req.headers.get('Content-Length') || 0) > 6000) return json({ error: 'That did not look right.' }, 400);
+      if (env.TRIES && !(await env.TRIES.limit({ key: ip })).success) return json({ error: 'Too fast. Wait a minute.' }, 429);
+      let u = null; try { u = await googleUser(env, (await req.json()).credential); } catch { /* not a real one */ } if (!u) return json({ error: 'Google did not vouch for that sign-in. Try again.' }, 401);
+      if (!u.sure) return json({ error: 'Use a Gmail address. Google cannot vouch for that one.' }, 403); const role = roleFor(env, u.email); if (!role) return json({ error: `${u.email} is not on the guest list yet. Ask the person who runs this game to add it.` }, 403);
+      const token = hex(crypto.getRandomValues(new Uint8Array(32))), r = await gate.enter(ip, role, token, u.sub, u.email); if (r.banned) return json({ banned: true }, 403); return json({ role, email: u.email, save: r.save }, 200, { 'Set-Cookie': setCookie(url, token, KEEP) });
+    }
+
     // no sign-in cookie, nothing to look up
-    const who = cookie(req) ? await gate.who(cookie(req), ip, w, env.DAY_CAP, room ? 1 : 0) : { role: null, banned: false };
-    if (path === '/hello') return json({ night: 1, role: who.role, banned: who.banned });
+    const who = cookie(req) ? await gate.who(cookie(req), ip, w, env.DAY_CAP, room ? 1 : 0, list(env.HOST_EMAILS), list(env.FRIEND_EMAILS)) : { role: null, banned: false };
+    if (path === '/hello') return json({ night: 1, role: who.role, banned: who.banned, gid: env.GOOGLE_ID ? String(env.GOOGLE_ID).trim() : undefined, email: who.role ? who.email : undefined, saveAt: who.role ? who.saveAt : undefined });
     if (path === '/lock' && req.method === 'POST') { await gate.forget(cookie(req)); return json({ ok: true }, 200, { 'Set-Cookie': setCookie(url, '', 0) }); }
+    if (path === '/save') {
+      if (!who.role || !who.sub) return new Response('Sign in with Google first', { status: 401 }); if (req.method === 'GET') return json(await gate.load(who.sub));
+      if (req.method !== 'POST') return new Response('No', { status: 405 }); if (Number(req.headers.get('Content-Length') || 0) > SAVE_MAX + 2000) return json({ error: 'That save is too big.' }, 413);
+      let b = null; try { b = JSON.parse(await req.text()); } catch { /* not ours */ } if (!b || typeof b.data !== 'string' || b.data.length > SAVE_MAX) return json({ error: 'That is not a save.' }, 400); return json(await gate.keep(who.sub, b.data, Number(b.was) || 0, !!b.force));
+    }
     if (path === '/usage') return who.role ? json(who.usage) : new Response('Friends only', { status: 401 });
     if (path === '/bans') return who.role === 'owner' ? json({ bans: await gate.bans() }) : new Response('Owner only', { status: 403 });
     if (path === '/unban' && req.method === 'POST') {
@@ -84,6 +119,8 @@ export class Gate extends DurableObject {
     super(ctx, env); this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS fails (ip TEXT PRIMARY KEY, n INTEGER, at INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, role TEXT, mark TEXT, at INTEGER)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS people (token TEXT PRIMARY KEY, sub TEXT, email TEXT, at INTEGER)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS saves (sub TEXT PRIMARY KEY, data TEXT, at INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS notes (k TEXT PRIMARY KEY, v TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS spent (day TEXT PRIMARY KEY, calls INTEGER, msgs INTEGER, hits INTEGER, ms INTEGER)');
   }
@@ -106,14 +143,25 @@ export class Gate extends DurableObject {
     this.sql.exec('DELETE FROM fails WHERE ip = ?', ip); this.sql.exec('DELETE FROM sessions WHERE at < ?', Date.now() - KEEP * 1000);
     this.sql.exec('INSERT INTO sessions VALUES (?, ?, ?, ?)', token, role, fp, Date.now()); return {};
   }
-  who(token, ip, w, cap, rooms) {
+  // somebody Google vouched for, who is on a list
+  enter(ip, role, token, sub, email) {
+    this.add(1, 0, 1, 0); if (role !== 'owner' && this.count(ip) >= STRIKES) return { banned: true }; if (role === 'owner') this.sql.exec('DELETE FROM fails WHERE ip = ?', ip);
+    this.sql.exec('DELETE FROM people WHERE at < ?', Date.now() - KEEP * 1000); this.sql.exec('INSERT INTO people VALUES (?, ?, ?, ?)', token, sub, email, Date.now()); return { save: this.load(sub, 1) };
+  }
+  load(sub, quiet) { if (!quiet) this.add(1, 0, 0, 0); const s = this.sql.exec('SELECT data, at FROM saves WHERE sub = ?', sub).toArray()[0]; return s ? { data: s.data, at: s.at } : { at: 0 }; }
+  // keep a save, unless a newer one from another computer is already here
+  keep(sub, data, was, force) { this.add(1, 0, 1, 0); const at = this.sql.exec('SELECT at FROM saves WHERE sub = ?', sub).toArray()[0]?.at || 0; if (at !== was && !force) return { clash: true, at }; const now = Date.now(); this.sql.exec('INSERT OR REPLACE INTO saves VALUES (?, ?, ?)', sub, data, now); return { at: now }; }
+  who(token, ip, w, cap, rooms, hosts = [], friends = []) {
     this.add(1 + rooms, 0, 1, 0);
     const banned = this.count(ip) >= STRIKES, s = token ? this.sql.exec('SELECT role, mark, at FROM sessions WHERE token = ?', token).toArray()[0] : null;
+    const g = !s && token ? this.sql.exec('SELECT sub, email, at FROM people WHERE token = ?', token).toArray()[0] : null;
+    // the lists are read fresh every time, so taking somebody off one signs them out
+    if (g) { const role = g.at > Date.now() - KEEP * 1000 ? (hosts.includes(g.email) ? 'owner' : friends.includes(g.email) ? 'friend' : null) : null; return { role: banned && role !== 'owner' ? null : role, banned: banned && role !== 'owner', usage: this.usage(cap), sub: g.sub, email: g.email, saveAt: this.sql.exec('SELECT at FROM saves WHERE sub = ?', g.sub).toArray()[0]?.at || 0 }; }
     const good = s && s.at > Date.now() - KEEP * 1000 && s.mark === (s.role === 'owner' ? w.owner : w.friend);
     // the owner stays the owner even from a banned address: the sign-in cannot be guessed, and it is how bans get lifted
     return { role: good && (!banned || s.role === 'owner') ? s.role : null, banned: banned && !(good && s.role === 'owner'), usage: this.usage(cap) };
   }
-  forget(token) { this.add(1, 0, 0, 0); this.sql.exec('DELETE FROM sessions WHERE token = ?', token); }
+  forget(token) { this.add(1, 0, 0, 0); this.sql.exec('DELETE FROM sessions WHERE token = ?', token); this.sql.exec('DELETE FROM people WHERE token = ?', token); }
   bans() { this.add(1, 0, 0, 0); return this.sql.exec('SELECT ip, at FROM fails WHERE n >= ? ORDER BY at DESC LIMIT 100', STRIKES).toArray(); }
   lift(ip) { this.add(1, 0, 0, 0); this.sql.exec('DELETE FROM fails WHERE ip = ?', ip); }
 }

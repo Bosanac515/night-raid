@@ -162,7 +162,7 @@ function freshStart() {
 }
 const prof = Object.assign({ inv: {}, cases: { std: 1, gold: 0 }, look: {}, pres: 0, xp: 0, cash: 600, own: {}, mateN: 3, plan: { in: 'drop', out: 'truck', tool: 'none', esc: null }, escP: {}, hints: true, sk: 0, loads: LOAD0, cur: 0, diff: 1, ins: 0, play: 'mission', op: 'makin', ops: {}, vs: { mode: 'ffa', map: 'market', twist: 'none', bots: 5 }, mates: [{ role: 'assault', lean: 'stick' }, { role: 'breacher', lean: 'task' }, { role: 'medic', lean: 'watch' }], chal: {}, all: false, best: {}, runs: 0 }, freshStart());
 prof.loads = LOAD0.map((d, i) => cleanLoad({ ...d, ...(prof.loads?.[i] || {}) })); prof.mates = MATES.map((_, i) => ({ role: ROLES[prof.mates?.[i]?.role] ? prof.mates[i].role : 'assault', lean: LEANS[prof.mates?.[i]?.lean] ? prof.mates[i].lean : 'stick' }));
-const saveProf = () => store.set('profile', prof);
+const saveProf = () => { store.set('profile', prof); if (window.__acct) saveSoon(); };
 const MAXLV = 55, needXp = (l) => Math.min(1400 + l * 260, 6000), xpAt = (l) => { let s = 0; for (let i = 1; i < l; i++) s += needXp(i); return s; }, levelOf = (xp) => { let l = 1; while (l < MAXLV && xp >= xpAt(l + 1)) l++; return l; }, level = () => levelOf(prof.xp), lvFill = () => { const l = level(); return l >= MAXLV ? 1 : clamp((prof.xp - xpAt(l)) / needXp(l)); };
 const popCount = (n) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
 const points = () => (prof.all ? 99 : level() + 1) + (prof.pres | 0) * 3 - skCost(prof.sk);
