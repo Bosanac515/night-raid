@@ -165,7 +165,7 @@ setInterval(() => {
 let netT = 0;
 function netStep(dt) { if (rangeOn) return;
   if (net.role === 'solo' || !game.on || !me) return; netT -= dt; if (netT > 0) return; const slow = ownServer && !(isHost() ? [...net.conns.values()].every((c) => c.direct) : net.host?.direct); snapLag = slow ? 0.15 : 0.115; netT = game.phase === 'end' ? 0.5 : slow ? 0.1 : isHost() || ownServer ? 0.075 : 0.06;
-  if (isHost()) netCast(snapshot()); else netSend({ t: 'me', p: [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r2(me.yaw), r2(me.pitch)], f: (me.crouch ? 1 : 0) | (me.sprint ? 2 : 0) | (me.air ? 4 : 0) | (me.ads ? 8 : 0) | (me.rag ? 16 : 0) | (me.climb ? 64 : 0) | (me.slide ? 256 : 0) | (me.dive ? 512 : 0) | (me.shUp ? 1024 : 0) | (me.radio ? 2048 : 0) | (me.lnT < 0 ? 4096 : me.lnT > 0 ? 8192 : 0), v: r2(voice.level), w: WPS.indexOf(me.wp), a: Math.max(0, PACT.indexOf(me.act || (L.mant ? 'vault' : ''))), r: r2(me.rel || 0) });
+  if (isHost()) netCast(snapshot()); else netSend({ t: 'me', p: [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r2(me.yaw), r2(me.pitch)], f: (me.crouch ? 1 : 0) | (me.sprint ? 2 : 0) | (me.air ? 4 : 0) | (me.ads ? 8 : 0) | (me.rag ? 16 : 0) | (me.climb ? 64 : 0) | (me.slide ? 256 : 0) | (me.dive ? 512 : 0) | (me.shUp ? 1024 : 0) | (me.radio ? 2048 : 0) | (me.lnT < 0 ? 4096 : me.lnT > 0 ? 8192 : 0) | (me.sw === 1 ? 16384 : me.sw === 2 ? 32768 : 0) | (me.torch ? 65536 : 0), v: r2(voice.level), w: WPS.indexOf(me.wp), a: Math.max(0, PACT.indexOf(me.act || (L.mant ? 'vault' : ''))), r: r2(me.rel || 0) });
 }
 
 // ===== Which microphone. Left alone it follows the computer's default; picking one in Settings or the pause menu sticks =====

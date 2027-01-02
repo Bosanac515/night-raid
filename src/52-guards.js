@@ -13,7 +13,7 @@ const busy = (g) => g.state === 'combat' || g.state === 'siren';
 
 // how fast this guard is noticing this player, per second
 function sight(g, p) {
-  if (inAir(p)) p.airT = game.T; if (p.ghostT > game.T && !busy(g)) return 0; if (p.hid >= 0 || p.out || inAir(p) || game.T - (p.airT ?? -9) < 3.5) return 0;   // a moment to find your feet
+  if (inAir(p)) p.airT = game.T; if (p.ghostT > game.T && !busy(g)) return 0; if (p.hid >= 0 || p.sw === 2 || p.out || inAir(p) || game.T - (p.airT ?? -9) < 3.5) return 0;   // a moment to find your feet
   // a story raid starts calm: whoever has not yet left the spot they arrived on, or fired, goes unnoticed unless a guard is right on them
   if (p.start) { if (game.alert || p.lastShot < 5 || Math.hypot(p.pos.x - p.start.x, p.pos.z - p.start.z) > 3) p.start = null; else if (g.pos.distanceTo(p.pos) > 5) return 0; } if (game.flyT > 0 && !busy(g)) return g.pos.distanceTo(p.pos) < 1.6 ? 0.8 : 0; const tower = g.plan.k === 'tower', alert = busy(g), range = (alert ? 44 : tower ? 36 : g.mood > 0 ? 30 : 25) * (0.8 + D().see * 0.2) * (game.power || alert || game.op ? 1 : 0.72), d = g.pos.distanceTo(p.pos); if (d > range) return 0;
   const face = Math.cos(angDiff(g.yaw + (g.headYaw || 0), yawTo(g.pos, p.pos))); if (face < (alert ? -0.2 : 0.42) && d > 1.25 && !(tower && p.lit)) return 0;
@@ -65,7 +65,7 @@ function directorStep(dt) {
     if (game.contactT > 40) cast({ t: 'siren', on: 0 });
   }
   // stealing a peek at evidence
-  if ((game.clueT = (game.clueT || 0) - dt) < 0) { game.clueT = 0.4; for (const c of clues) { if (c.seen) continue; const at = c.g ? c.g.pos : c; if (c.g && (!c.g.ko || c.g.boxed >= 0)) { if (c.g.boxed >= 0) c.seen = true; continue; } if (c.g && (c.g.koT < 1 || inGrass(at.x, at.z))) continue; for (const g of guards) { if (!active(g) || g.state === 'nap' || busy(g) || d2(g.pos, at) > (c.g ? 14 : 11) || Math.cos(angDiff(g.yaw, yawTo(g.pos, at))) < 0.45) continue; _eye.copy(g.pos); _eye.y += 1.3; _tg.set(at.x, c.g ? 0.4 + at.y : 1.2, at.z); if (!canSee(_eye, _tg)) continue; c.seen = true; line(g, c.k); g.lastSeen.set(at.x, 0, at.z); g.mood = 60; if (c.g) { game.found++; heat(0.4); g.wakeWho = c.g; } setState(g, 'investigate'); g.evidence = c.k; cast({ t: 'fx', n: 'notice', p: arr(g.pos) }); break; } } }
+  if ((game.clueT = (game.clueT || 0) - dt) < 0) { game.clueT = 0.4; for (const c of clues) { if (c.seen) continue; const at = c.g ? c.g.pos : c; if (c.g && (!c.g.ko || c.g.boxed >= 0)) { if (c.g.boxed >= 0) c.seen = true; continue; } if (c.g && (c.g.koT < 1 || inGrass(at.x, at.z) || waterIn(at.x, at.z) > 0.25)) continue; for (const g of guards) { if (!active(g) || g.state === 'nap' || busy(g) || d2(g.pos, at) > (c.g ? 14 : 11) || Math.cos(angDiff(g.yaw, yawTo(g.pos, at))) < 0.45) continue; _eye.copy(g.pos); _eye.y += 1.3; _tg.set(at.x, c.g ? 0.4 + at.y : 1.2, at.z); if (!canSee(_eye, _tg)) continue; c.seen = true; line(g, c.k); g.lastSeen.set(at.x, 0, at.z); g.mood = 60; if (c.g) { game.found++; heat(0.4); g.wakeWho = c.g; } setState(g, 'investigate'); g.evidence = c.k; cast({ t: 'fx', n: 'notice', p: arr(g.pos) }); break; } } }
   // a player hiding in a box still shares a camp with nosy people
 }
 

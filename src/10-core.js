@@ -101,10 +101,10 @@ scene.add(camera);
 
 function retro(m, { dens = 0.5, rim = 0 } = {}) {
   m.onBeforeCompile = (s) => {
-    s.uniforms.uAtlas = { value: atlas }; s.uniforms.uReal = realU;
+    s.uniforms.uAtlas = { value: atlas }; s.uniforms.uReal = realU; s.uniforms.uNv = nvU;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float tx; varying float vTx; varying vec3 vOp; varying vec3 vOn; varying vec3 vRn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTx = tx; vOp = position; vOn = normal;').replace('#include <project_vertex>', '#include <project_vertex>\nvRn = normalize(transformedNormal);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas; uniform float uReal; float rH = 0., rG = 0.; varying float vTx; varying vec3 vOp; varying vec3 vOn; varying vec3 vRn;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas; uniform float uReal, uNv; float rH = 0., rG = 0.; varying float vTx; varying vec3 vOp; varying vec3 vOn; varying vec3 vRn;')
       .replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 an = abs(vOn); vec2 u = an.x > an.y && an.x > an.z ? vOp.zy : (an.y > an.z ? vOp.xz : vOp.xy); float ti = floor(vTx + .5);
         vec2 f = (floor(fract(u * vec2(${dens.toFixed(3)}, -${dens.toFixed(3)})) * 32.) + .5) / 32.; vec3 tc = texture2D(uAtlas, (vec2(mod(ti, 4.), floor(ti / 4.)) + f) * .25).rgb * 2.;
@@ -115,7 +115,7 @@ function retro(m, { dens = 0.5, rim = 0 } = {}) {
  if (uReal > 0.) { vec3 vv = normalize(vViewPosition), hh = normalize(vv + directionalLights[0].direction); float sp = pow(max(dot(normal, hh), 0.), mix(14., 60., rG)) * rG; outgoingLight += reflectedLight.directDiffuse * sp * 2.6 + outgoingLight * pow(1. - max(dot(normal, vv), 0.), 4.) * rG * .5; }
 #endif
 #include <opaque_fragment>`);
-    if (rim) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float rm = pow(1. - clamp(dot(normalize(vRn), normalize(vViewPosition)), 0., 1.), 2.4); outgoingLight += vec3(.45, .55, 1.) * step(.42, rm) * ${rim.toFixed(2)};\n#include <opaque_fragment>`);
+    if (rim) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float rm = pow(1. - clamp(dot(normalize(vRn), normalize(vViewPosition)), 0., 1.), 2.4); outgoingLight += vec3(.45, .55, 1.) * step(.42, rm) * ${rim.toFixed(2)}; outgoingLight += diffuseColor.rgb * uNv * .9 + uNv * .12;\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `retro${dens}${rim}`;
   return m;
@@ -139,9 +139,9 @@ const rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, minFil
 const post = {
   cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene: new THREE.Scene(),
   mat: new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, d: { value: rt.depthTexture }, res: { value: new THREE.Vector2() }, lens: { value: 0 }, hurt: { value: 0 }, time: { value: 0 }, focus: { value: 0 }, fade: { value: 0 }, nv: { value: 0 }, ao: { value: null }, bl: { value: null }, ry: { value: null }, rc: { value: new THREE.Color() } }, defines: { LOOK: 0, AO: 0, BLOOM: 0, RAYS: 0, AA: 0 },
+    depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, d: { value: rt.depthTexture }, res: { value: new THREE.Vector2() }, lens: { value: 0 }, hurt: { value: 0 }, time: { value: 0 }, focus: { value: 0 }, fade: { value: 0 }, nv: { value: 0 }, wet: { value: 0 }, dim: { value: 1 }, ao: { value: null }, bl: { value: null }, ry: { value: null }, rc: { value: new THREE.Color() } }, defines: { LOOK: 0, AO: 0, BLOOM: 0, RAYS: 0, AA: 0 },
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `varying vec2 v; uniform sampler2D t, d, ao, bl, ry; uniform vec3 rc; uniform vec2 res; uniform float lens, hurt, time, focus, fade;
+    fragmentShader: `varying vec2 v; uniform sampler2D t, d, ao, bl, ry; uniform vec3 rc; uniform vec2 res; uniform float lens, hurt, time, focus, fade, nv, wet, dim;
     float lin(vec2 p){ float z = texture2D(d, p).r; if (z < .0499) return z * 6.; z = (z - .05) / .95; float n = .08, f = 420.; return n * f / (f - z * (f - n)) + .4; }
     float bayer(vec2 p){ vec2 q = mod(floor(p), 4.); float a = mod(q.x + q.y * 2. , 4.); mat4 m = mat4(0.,12.,3.,15., 8.,4.,11.,7., 2.,14.,1.,13., 10.,6.,9.,5.); int i = int(q.x), j = int(q.y); return (m[i][j] + .5) / 16. - .5; }
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.98, 78.23)) + time) * 43758.5); }
@@ -150,6 +150,7 @@ const post = {
     vec3 smoothEdge(vec2 p, vec2 px){ vec3 m = tm(texture2D(t, p).rgb); const vec3 w = vec3(.3, .59, .11); float a = dot(tm(texture2D(t, p + vec2(-.5) * px * 2.).rgb), w), b = dot(tm(texture2D(t, p + vec2(1., -1.) * px).rgb), w), c2 = dot(tm(texture2D(t, p + vec2(-1., 1.) * px).rgb), w), e = dot(tm(texture2D(t, p + px).rgb), w), l = dot(m, w), lo = min(l, min(min(a, b), min(c2, e))), hi = max(l, max(max(a, b), max(c2, e))); if (hi - lo < .05) return texture2D(t, p).rgb; vec2 dir = vec2(-((a + b) - (c2 + e)), (a + c2) - (b + e)); dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((a + b + c2 + e) * .03, .008)), -4., 4.) * px; vec3 A = .5 * (tm(texture2D(t, p + dir * -.1667).rgb) + tm(texture2D(t, p + dir * .1667).rgb)), B2 = A * .5 + .25 * (tm(texture2D(t, p - dir * .5).rgb) + tm(texture2D(t, p + dir * .5).rgb)); float lb = dot(B2, w); return un(lb < lo || lb > hi ? A : B2); }
     void main(){
       vec2 c = v - .5, p = v; float r = dot(c, c); if (lens > 0.) { p = .5 + c * (1. + lens * (r * .55 - .02)) / (1. + lens * .12); }
+      if (wet > 0.) p += vec2(sin(v.y * 21. + time * 3.1), cos(v.x * 17. + time * 2.7)) * .006 * wet;
       vec2 px = 1. / res;
       #if AA
       vec3 col = smoothEdge(p, px);
@@ -172,6 +173,9 @@ const post = {
       #if RAYS
       col += texture2D(ry, p).r * rc * (LOOK == 1 || LOOK == 2 ? .85 : .6);
       #endif
+      if (dim < 1.) { float b = max(col.r, max(col.g, col.b)); col *= mix(dim, 1., smoothstep(.75, 2.2, b)); col = mix(col, vec3(dot(col, vec3(.33))) * vec3(.75, .9, 1.3), (1. - dim) * .35); }
+      if (wet > 0.) { float k = pow(abs(sin(v.x * 9. + sin(v.y * 7. + time * 1.3) * 1.6 + time) * sin(v.y * 11. - time * .8)), 9.); col = mix(col, vec3(.02, .2, .32) + k * vec3(.1, .2, .2), wet * clamp(.45 + z / 11., 0., .97)); }
+      if (nv > 0.) { float g = dot(col, vec3(.35, .55, .2)); g = g * 2.7 / dim / (g * 2.3 / dim + .6); vec2 q = c * vec2(res.x / res.y, 1.); float ring = smoothstep(.62, .53, length(q)); vec3 n2 = vec3(.1, 1., .32) * (g + .03) * (.9 + .1 * sin(v.y * res.y * 1.4)) + (h(floor(v * res * .5)) - .5) * .1; col = mix(col, n2 * mix(.05, 1., ring) * 1.25, nv); }
       col = aces(col * (LOOK == 1 ? 1.02 : LOOK == 5 ? 1.25 : 1.12)); float l = dot(col, vec3(.3, .59, .11));
       float sat = LOOK == 0 ? 1.3 : LOOK == 1 ? .9 : LOOK == 2 ? .95 : LOOK == 3 ? 1.5 : LOOK == 4 ? .58 : 0.;
       col = mix(vec3(l), col, sat - focus * .7 * min(sat, 1.)); col = pow(max(col, 0.), vec3(1. / 2.2)); l = dot(col, vec3(.3, .59, .11));

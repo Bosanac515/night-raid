@@ -156,7 +156,7 @@ const GRASS_TINT = { desert: '#ffd27a', beach: '#f0e08a', forest: '#cfe0d8', cit
 function grassMesh(list, tint, seed) {
   const g = new THREE.Group(), ref = grassIM[0]; if (!ref) return g;
   const rng = seeded(seed), dens = LOW ? 1.2 : 3.4, M4 = new THREE.Matrix4(), c = new THREE.Color(tint || '#ffffff');
-  for (const q of list) { const n = Math.max(8, Math.round((q.x1 - q.x0) * (q.z1 - q.z0) * dens)), im = new THREE.InstancedMesh(ref.geometry, ref.material, n); for (let i = 0; i < n; i++) { const s = 0.85 + rng() * 0.5; M4.makeRotationY(rng() * TAU).scale(V(s, s, s)).setPosition(q.x0 + rng() * (q.x1 - q.x0), 0, q.z0 + rng() * (q.z1 - q.z0)); im.setMatrixAt(i, M4); im.setColorAt(i, c); } im.computeBoundingSphere(); im.userData.full = n; g.add(im); } g.userData.grass = g.children.slice();
+  for (const q of list) { if (q.reed) continue; const n = Math.max(8, Math.round((q.x1 - q.x0) * (q.z1 - q.z0) * dens)), im = new THREE.InstancedMesh(ref.geometry, ref.material, n); for (let i = 0; i < n; i++) { const s = 0.85 + rng() * 0.5; M4.makeRotationY(rng() * TAU).scale(V(s, s, s)).setPosition(q.x0 + rng() * (q.x1 - q.x0), 0, q.z0 + rng() * (q.z1 - q.z0)); im.setMatrixAt(i, M4); im.setColorAt(i, c); } im.computeBoundingSphere(); im.userData.full = n; g.add(im); } g.userData.grass = g.children.slice();
   return g;
 }
 // flowers, pebbles and litter so no stretch of ground is bare
@@ -195,7 +195,7 @@ function opExtras(P, M, op) {
   for (const g of M.guards) if (g.pts) g.pts.forEach((p, i) => { const q = g.pts[(i + 1) % g.pts.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1])); for (let k = 0; k <= n; k++) occ.dot(lerp(p[0], q[0], k / (n || 1)), lerp(p[1], q[1], k / (n || 1)), 1.2); }); else occ.dot(g.x, g.z, 1.8);
   for (const o of M.obj) occ.dot(o.x, o.z, o.k === 'hold' ? o.r : 3);
   for (const [q, dir] of [[op.in, 1], [op.out, op.out.dir || 0]]) { occ.dot(q.x, q.z, 8); M.clear(q.x, q.z, 8); if (q.veh === 'truck' || q.veh === 'boat') occ.mark(q.x - 3, dir > 0 ? q.z : q.z - 24, q.x + 3, dir > 0 ? q.z + 30 : q.z); }
-  const sea2 = op.land === 'sea'; addDistricts(M, op, occ);
+  const sea2 = op.land === 'sea'; addDistricts(M, op, occ); addPonds(M, op, occ, M.rng);
   // stairs to a few flat roofs
   let stairs = 0; for (const h of P.houses) if (stairs < 3 && h.o.flat && roofStairs(M, h, occ)) stairs++;
   // landmarks
@@ -221,6 +221,7 @@ function opExtras(P, M, op) {
   }
   for (const [n, x0, z0, x1, z1, k] of P.later) M.scatter(n, x0, z0, x1, z1, k);
   if (!sea2) { const [ow, od] = op.half0, t = { city: 0.5, desert: 0.6, beach: 0.8 }[op.land] || 1.25, per = (x0, z0, x1, z1) => M.scatter(Math.round(((x1 - x0) * (z1 - z0) * t) / 34), x0, z0, x1, z1); per(-hw + 1, -hd + 1, hw - 1, -od - 5); per(-hw + 1, od + 5, hw - 1, hd - 1); per(-hw + 1, -od - 4, -ow - 5, od + 4); per(ow + 5, -od - 4, hw - 1, od + 4); for (const [a, b] of [[-hw + 1, -ow - 5], [ow + 5, hw - 1]]) M.scatter(7, a, -hd + 2, b, hd - 2, 'rock'); }
+  if (op.id !== 'indian') { M.reeds = []; const keep = [op.in, op.out]; plantReeds(K.B, M.waters, op.land, M.rng, hw, hd, M.reeds, (x0, z0, x1, z1) => !keep.some((q) => q.x > x0 - 7 && q.x < x1 + 7 && q.z > z0 - 7 && q.z < z1 + 7)); for (const r of M.reeds) grass.push({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], reed: 1 }); }
   clutter(M, op.land, hw, hd);
   M.grass = grass; M.houses = P.houses;
 }

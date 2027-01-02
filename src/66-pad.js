@@ -5,7 +5,7 @@ const isPS = (id) => !/xbox|045e|xinput|microsoft/i.test(id) && /sony|054c|duals
 const glyph = (b) => GLYPH[cfg.pGlyph === 'auto' ? (pad.ps ? 'ps' : 'xb') : cfg.pGlyph][b] || '?';
 // the name of whatever does this action right now: key, mouse button or pad button
 function keyLabel(a) { if (!inp.pad) return codeName(bindOf(a)); const q = padBtnOf(a); return q ? (q[1] ? 'Hold ' : '') + glyph(q[0]) : '–'; }
-const TOK = { F: 'KeyF', V: 'KeyV', E: 'KeyE', G: 'KeyG', T: 'KeyT', R: 'KeyR', C: 'KeyC', X: 'KeyX', U: 'KeyU', Z: 'KeyZ', Q: 'KeyQ', B: 'KeyB', M: 'KeyM', N: 'KeyN', H: 'KeyH', Tab: 'Tab', Space: 'Space', 4: 'Digit4', 5: 'Digit5', 6: 'Digit6' };
+const TOK = { F: 'KeyF', V: 'KeyV', E: 'KeyE', G: 'KeyG', T: 'KeyT', R: 'KeyR', C: 'KeyC', X: 'KeyX', U: 'KeyU', Z: 'KeyZ', Q: 'KeyQ', B: 'KeyB', M: 'KeyM', N: 'KeyN', H: 'KeyH', Tab: 'Tab', Space: 'Space', 4: 'Digit4', 5: 'Digit5', 6: 'Digit6', L: 'KeyL' };
 const stockKeys = () => !inp.pad && !Object.keys(binds).length;
 // rewrite "F · Open", "Hold F", "V to pull" in any sentence to your own buttons
 function keyText(s) { if (!s || stockKeys() || inp.touch) return s; return s.replace(/^([FVE]) · |( · )([FVE]) · |\b(Hold|Press) (F|N|Tab|Q|B|R|Space)\b|\b([FVEG]) to\b/g, (m, a, d, b, h, k, t) => { if (a) return keyLabel(TOK[a]) + ' · '; if (b) return d + keyLabel(TOK[b]) + ' · '; if (h) return `${h} ${keyLabel(TOK[k]).replace(/^Hold /, '')}`; return keyLabel(TOK[t]) + ' to'; }); }
