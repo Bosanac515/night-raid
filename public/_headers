@@ -1,5 +1,9 @@
 /*
   X-Robots-Tag: noindex
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'self' https://*.bosatek.com; object-src 'none'; base-uri 'self'
+  Permissions-Policy: microphone=(self), camera=(), geolocation=(), payment=()
   Cache-Control: no-cache
 
 /g/*

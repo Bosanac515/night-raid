@@ -30,3 +30,8 @@ async function googleOut() { if (store.get('dirty', 0)) await pushSave(); acct.e
 // signed in on an earlier visit: see whether another computer has been busy
 async function acctHello(h) { if (h.gid) { acct.gid = h.gid; store.set('gid', h.gid); } if (!h.email) return; acct.email = h.email; window.__acct = 1; drawAcct(); if (h.saveAt && h.saveAt !== acct.at) { const s = await ask('save'); if (s.ok && s.data) meetSave(s); } else if (!h.saveAt || store.get('dirty', 0)) pushSave(); }
 drawAcct();
+// everything the server holds about you, gone. This computer keeps its own copy until you reset it
+let wipeT = 0; async function googleWipe() {
+  const b = $('gDel'); if (performance.now() - wipeT > 6000) { wipeT = performance.now(); b.textContent = 'Click again to delete it for good'; setTimeout(() => { b.textContent = 'Delete my online data'; }, 6000); return; } wipeT = 0; b.disabled = true;
+  try { const r = await fetch('/save', { method: 'DELETE' }); if (!r.ok) throw new Error(); await googleOut(); sayAcct('Deleted: your online save, your sign-ins and your shared guns.'); } catch { sayAcct('That did not work. Try again in a minute.'); } b.disabled = false; b.textContent = 'Delete my online data';
+}

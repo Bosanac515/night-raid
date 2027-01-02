@@ -21,6 +21,8 @@ async function mark(word, salt) { const k = await crypto.subtle.importKey('raw',
 const tidy = (s) => String(s || '').trim().toLowerCase().slice(0, LONGEST);
 const cookie = (req) => /(?:^|;\s*)nr=([0-9a-f]{64})/.exec(req.headers.get('Cookie') || '')?.[1] || '';
 const json = (body, status = 200, extra = {}) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...extra } });
+// read what was sent, but never more than it should be, whatever it claims about itself
+async function body(req, max) { if (!req.body) return ''; const r = req.body.getReader(), l = []; let n = 0; for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > max) { r.cancel().catch(() => {}); throw new Error('too big'); } l.push(value); } const o = new Uint8Array(n); let i = 0; for (const c of l) { o.set(c, i); i += c.length; } return new TextDecoder().decode(o); }
 const setCookie = (url, value, age) => `nr=${value}; Path=/; Max-Age=${age}; HttpOnly; SameSite=Strict${url.protocol === 'https:' ? '; Secure' : ''}`;
 // who is asking. An IPv6 caller owns a whole /64 block, so the block is what gets banned
 function address(req) {
@@ -67,7 +69,7 @@ export default {
       if (!w.friend) return json({ error: 'Online play is not set up yet.' }, 503);
       if (Number(req.headers.get('Content-Length') || 0) > 2000) return json({ error: 'That is not a key.' }, 400);
       if (env.TRIES && !(await env.TRIES.limit({ key: ip })).success) return json({ error: 'Too fast. Wait a minute.' }, 429);
-      let word = ''; try { word = tidy((await req.json()).word); } catch { /* counts as wrong */ }
+      let word = ''; try { word = tidy(JSON.parse(await body(req, 2000)).word); } catch { /* counts as wrong */ }
       if (!word) return json({ error: 'Type the key first.' }, 400);
       const [asOwner, asFriend] = [await mark(word, 'night-raid-owner-v2'), await mark(word, 'night-raid-friend-v2')];
       const role = w.owner && asOwner === w.owner ? 'owner' : asFriend === w.friend ? 'friend' : null, token = hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -81,31 +83,33 @@ export default {
     if (path === '/google' && req.method === 'POST') {
       if (!env.GOOGLE_ID) return json({ error: 'Google sign-in is not set up yet.' }, 503); if (Number(req.headers.get('Content-Length') || 0) > 6000) return json({ error: 'That did not look right.' }, 400);
       if (env.TRIES && !(await env.TRIES.limit({ key: ip })).success) return json({ error: 'Too fast. Wait a minute.' }, 429);
-      let u = null; try { u = await googleUser(env, (await req.json()).credential); } catch { /* not a real one */ } if (!u) return json({ error: 'Google did not vouch for that sign-in. Try again.' }, 401);
+      let u = null; try { u = await googleUser(env, JSON.parse(await body(req, 6000)).credential); } catch { /* not a real one */ } if (!u) return json({ error: 'Google did not vouch for that sign-in. Try again.' }, 401);
       if (!u.sure) return json({ error: 'Use a Gmail address. Google cannot vouch for that one.' }, 403); const role = roleFor(env, u.email); if (!role) return json({ error: `${u.email} is not on the guest list yet. Ask the person who runs this game to add it.` }, 403);
       const token = hex(crypto.getRandomValues(new Uint8Array(32))), r = await gate.enter(ip, role, token, u.sub, u.email); if (r.banned) return json({ banned: true }, 403); return json({ role, email: u.email, save: r.save }, 200, { 'Set-Cookie': setCookie(url, token, KEEP) });
     }
 
+    // a flood of made-up sign-ins stops here, before it can use up the day's allowance
+    if (cookie(req) && env.CALLS && !(await env.CALLS.limit({ key: ip })).success) return json({ error: 'Too fast. Wait a minute.' }, 429);
     // no sign-in cookie, nothing to look up
     const who = cookie(req) ? await gate.who(cookie(req), ip, w, env.DAY_CAP, room ? 1 : 0, list(env.HOST_EMAILS), list(env.FRIEND_EMAILS)) : { role: null, banned: false };
     if (path === '/hello') return json({ night: 1, role: who.role, banned: who.banned, gid: env.GOOGLE_ID ? String(env.GOOGLE_ID).trim() : undefined, email: who.role ? who.email : undefined, saveAt: who.role ? who.saveAt : undefined });
     if (path === '/lock' && req.method === 'POST') { await gate.forget(cookie(req)); return json({ ok: true }, 200, { 'Set-Cookie': setCookie(url, '', 0) }); }
     if (path === '/save') {
-      if (!who.role || !who.sub) return new Response('Sign in with Google first', { status: 401 }); if (req.method === 'GET') return json(await gate.load(who.sub));
+      if (!who.role || !who.sub) return new Response('Sign in with Google first', { status: 401 }); if (req.method === 'GET') return json(await gate.load(who.sub)); if (req.method === 'DELETE') { if (!origin) return new Response('Wrong place', { status: 403 }); await gate.wipe(who.sub); return json({ ok: true }, 200, { 'Set-Cookie': setCookie(url, '', 0) }); }
       if (req.method !== 'POST') return new Response('No', { status: 405 }); if (Number(req.headers.get('Content-Length') || 0) > SAVE_MAX + 2000) return json({ error: 'That save is too big.' }, 413);
-      let b = null; try { b = JSON.parse(await req.text()); } catch { /* not ours */ } if (!b || typeof b.data !== 'string' || b.data.length > SAVE_MAX) return json({ error: 'That is not a save.' }, 400); return json(await gate.keep(who.sub, b.data, Number(b.was) || 0, !!b.force));
+      let b = null; try { b = JSON.parse(await body(req, SAVE_MAX * 2)); } catch { /* not ours */ } if (!b || typeof b.data !== 'string' || b.data.length > SAVE_MAX) return json({ error: 'That is not a save.' }, 400); return json(await gate.keep(who.sub, b.data, Number(b.was) || 0, !!b.force));
     }
     // the community rack: guns your friends have built. Only people on the guest list can look or add
     if (path === '/guns') {
       if (!who.role) return new Response('Friends only', { status: 401 }); const me = who.sub || 'k' + (await sha(cookie(req))).slice(0, 20); let m = null;
-      if (req.method === 'POST') { if (Number(req.headers.get('Content-Length') || 0) > 2500) return json({ error: 'Too big' }, 413); try { m = JSON.parse(await req.text()); } catch { return json({ error: 'That is not a gun.' }, 400); } } else if (req.method !== 'GET') return new Response('No', { status: 405 });
+      if (req.method === 'POST') { if (Number(req.headers.get('Content-Length') || 0) > 2500) return json({ error: 'Too big' }, 413); try { m = JSON.parse(await body(req, 2500)); } catch { return json({ error: 'That is not a gun.' }, 400); } } else if (req.method !== 'GET') return new Response('No', { status: 405 });
       const r = await gate.guns(me, who.role, m); return json(r, r.error ? 400 : 200);
     }
     if (path === '/usage') return who.role ? json(who.usage) : new Response('Friends only', { status: 401 });
     if (path === '/bans') return who.role === 'owner' ? json({ bans: await gate.bans() }) : new Response('Owner only', { status: 403 });
     if (path === '/unban' && req.method === 'POST') {
       if (who.role !== 'owner') return new Response('Owner only', { status: 403 });
-      let target = ''; try { target = String((await req.json()).ip || '').slice(0, 60); } catch { /* nothing to lift */ }
+      let target = ''; try { target = String(JSON.parse(await body(req, 500)).ip || '').slice(0, 60); } catch { /* nothing to lift */ }
       await gate.lift(target); return json({ bans: await gate.bans() });
     }
     if (room) {
@@ -169,6 +173,7 @@ export class Gate extends DurableObject {
     return { role: good && (!banned || s.role === 'owner') ? s.role : null, banned: banned && !(good && s.role === 'owner'), usage: this.usage(cap) };
   }
   forget(token) { this.add(1, 0, 0, 0); this.sql.exec('DELETE FROM sessions WHERE token = ?', token); this.sql.exec('DELETE FROM people WHERE token = ?', token); }
+  wipe(sub) { this.add(1, 0, 1, 0); for (const q of ['DELETE FROM saves WHERE sub = ?', 'DELETE FROM people WHERE sub = ?']) this.sql.exec(q, sub); try { this.sql.exec('DELETE FROM likes WHERE who = ? OR gun IN (SELECT id FROM guns WHERE who = ?)', sub, sub); this.sql.exec('DELETE FROM guns WHERE who = ?', sub); } catch { /* no rack yet */ } }
   guns(me, role, m) {
     this.add(1, 0, m ? 1 : 0, 0); this.sql.exec('CREATE TABLE IF NOT EXISTS guns (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT, byn TEXT, n TEXT, w TEXT, p TEXT, at INTEGER)'); this.sql.exec('CREATE TABLE IF NOT EXISTS likes (gun INTEGER, who TEXT, PRIMARY KEY (gun, who))');
     const txt = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
@@ -194,6 +199,8 @@ export class Room extends DurableObject {
     const msgs = this.msgs, ms = this.ms; if (!msgs) return; this.msgs = 0; this.ms = 0; this.told = Date.now();
     if ((await this.env.GATE.getByName('gate').spend(msgs, ms, this.env.DAY_CAP)).stopped) for (const w of this.live()) w.close(4008, 'daily limit');
   }
+  // nobody needs more than a hundred lines of game a second. The host talks to everybody, so it gets more
+  calm(ws) { const now = Date.now(), m = (this.pace ||= new WeakMap()); let q = m.get(ws); if (!q || now - q.t > 5000) m.set(ws, (q = { t: now, n: 0 })); return ++q.n <= 500; }
   live(tag) { return this.ctx.getWebSockets(tag).filter((w) => w.readyState === 1); }
   async fetch(req) {
     const host = new URL(req.url).searchParams.get('as') === 'host', [client, server] = Object.values(new WebSocketPair()), shut = (code, why) => { server.accept(); server.close(code, why); return new Response(null, { status: 101, webSocket: client }); };
@@ -201,7 +208,7 @@ export class Room extends DurableObject {
     const id = host ? 'host' : 'c' + crypto.randomUUID().slice(0, 8); this.ctx.acceptWebSocket(server, [id]); server.serializeAttachment({ id, at: Date.now() }); server.send(`!\t${JSON.stringify({ you: id })}`); if (!host) for (const h of this.live('host')) h.send(`+\t${JSON.stringify(id)}`); return new Response(null, { status: 101, webSocket: client });
   }
   webSocketMessage(ws, data) {
-    if (typeof data !== 'string' || data.length > MAX_BYTES) return; const me = ws.deserializeAttachment()?.id; if (!me) return; this.tally(1); const out = new Map(), all = me === 'host' ? this.live() : null, put = (w, s) => { const l = out.get(w); if (l) l.push(s); else out.set(w, [s]); };
+    if (typeof data !== 'string' || data.length > MAX_BYTES) return; const me = ws.deserializeAttachment()?.id; if (!me) return; if (!this.calm(ws)) { ws.close(4030, 'too fast'); return; } this.tally(1); const out = new Map(), all = me === 'host' ? this.live() : null, put = (w, s) => { const l = out.get(w); if (l) l.push(s); else out.set(w, [s]); };
     for (const line of data.split('\n')) {
       const t = line.indexOf('\t'); if (t < 1) continue; const to = line.slice(0, t), s = me + line.slice(t);
       if (all && to[0] === '*') { const not = to.slice(1); for (const w of all) { const id = w.deserializeAttachment()?.id; if (id !== 'host' && id !== not) put(w, s); } } else if (to === 'kick' && all) { for (const w of this.live(line.slice(t + 1))) w.close(4001, 'kicked'); } else for (const w of this.live(to)) if (w !== ws) put(w, s);
