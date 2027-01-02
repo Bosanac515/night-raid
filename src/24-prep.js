@@ -55,6 +55,7 @@ function opSpots(A) {
   const outs = [{ id: 'main', n: Cap(op.out.n.replace(/^the /, 'the ')), d: op.out.d || 'The planned way home.', x: op.out.x, z: op.out.z, veh: op.out.veh, vx: op.out.vx || 0, dir: op.out.dir || -1, foot: 0, need: 0 }];
   if (footOut) outs.push({ id: 'foot', n: edgeName(footOut), d: 'Everyone walks out. Nothing to wait for.', x: footOut.x, z: footOut.z, foot: 1, vec: footOut.vec, need: 0 });
   if (ride) { const veh = op.out.veh === 'truck' || op.land === 'sea' ? 'heli' : 'truck'; outs.push({ id: 'alt', n: veh === 'truck' ? 'Borrowed truck' : op.out.veh === 'heli' ? 'Second helicopter' : 'Helicopter pickup', d: veh === 'truck' ? 'Their truck, keys in it.' : 'A pickup on the far side of the map.', x: ride.x, z: ride.z, veh, vx: 0, dir: -1, foot: 0, need: 3 }); }
+  if (op.solo) { if (op.out.foot) Object.assign(outs[0], { foot: 1, vec: op.out.vec }); return (A.spots = { ins: [ins[0]], outs: [outs[0]] }); }
   return (A.spots = { ins, outs });
 }
 // building a map is only done once, so looking at the plan costs nothing when you then play it

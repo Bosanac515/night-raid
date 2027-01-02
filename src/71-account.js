@@ -3,14 +3,15 @@ const acct = { gid: store.get('gid', ''), email: '', at: store.get('syncAt', 0),
 const syncKeys = ['profile', 'xp', 'name'], packSave = () => JSON.stringify(Object.fromEntries(syncKeys.map((k) => [k, store.get(k, null)])));
 const saveSum = (s) => { let p = {}; try { p = JSON.parse(s); } catch { /* unreadable */ } const q = p.profile || {}; return { runs: q.runs | 0, cash: q.cash | 0, xp: (q.xp ?? p.xp) | 0, ops: Object.keys(q.ops || {}).length }; };
 const sayAcct = (s) => { const m = $('gMsg'); if (m) m.textContent = s || ''; };
-function drawAcct() { const on = !!acct.email; $('gOut').hidden = on; $('gIn').hidden = !on; $('gWho').textContent = on ? `Signed in as ${acct.email}. Your progress is saved to your account.` : ''; }
+const maskMail = (m) => String(m).replace(/^(.{2})(.*)(@.*)$/, (_, a, b, c) => a + '•'.repeat(Math.max(2, Math.min(8, b.length))) + c);
+function drawAcct() { { const w = store.get('gwho', ''); $('gHint').textContent = w ? `Last time on this computer you used ${w}.` : 'Use the Gmail your host put on the guest list. If you are not sure which one that is, ask them.'; } const on = !!acct.email; $('gOut').hidden = on; $('gIn').hidden = !on; $('gWho').textContent = on ? `Signed in as ${acct.email}. Your progress is saved to your account.` : ''; }
 const googleLib = () => (acct.lib ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = ok; s.onerror = () => { acct.lib = null; no(new Error('Could not reach Google.')); }; document.head.append(s); }));
 async function googleStart() {
   sayAcct('One moment…'); try { if (!acct.gid) { const h = await ask('hello'); acct.gid = h.gid || ''; store.set('gid', acct.gid); } if (!acct.gid) return sayAcct('Google sign-in is not set up yet.'); await googleLib(); google.accounts.id.initialize({ client_id: acct.gid, callback: (r) => googleDone(r.credential), ux_mode: 'popup' }); $('gBtn').hidden = true; $('gReal').replaceChildren(); google.accounts.id.renderButton($('gReal'), { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with' }); sayAcct(''); } catch (e) { sayAcct(e.message || 'Could not reach Google.'); }
 }
 async function googleDone(credential) {
   sayAcct('Checking…'); let r; try { r = await ask('google', { credential }); } catch { return sayAcct('Could not reach the server.'); } if (!r.ok) return sayAcct(r.banned ? 'This connection is banned. Only the owner can lift it.' : r.error || 'That did not work.');
-  role = r.role; acct.email = r.email; window.__acct = 1; store.set('online', 1); sayAcct(''); showOnline(); drawBans(); drawUse(); drawAcct(); sfx('unlock'); meetSave(r.save || { at: 0 });
+  role = r.role; acct.email = r.email; store.set('gwho', maskMail(r.email)); window.__acct = 1; store.set('online', 1); sayAcct(''); showOnline(); drawBans(); drawUse(); drawAcct(); sfx('unlock'); meetSave(r.save || { at: 0 });
 }
 // the account's copy against this computer's copy
 function meetSave(s) {
@@ -28,3 +29,4 @@ addEventListener('visibilitychange', () => { if (document.hidden && acct.email &
 async function googleOut() { if (store.get('dirty', 0)) await pushSave(); acct.email = ''; acct.at = 0; store.set('syncAt', 0); store.set('dirty', 0); try { window.google?.accounts?.id?.disableAutoSelect(); } catch { /* fine */ } drawAcct(); $('gBtn').hidden = false; $('gReal').replaceChildren(); netLock(); }
 // signed in on an earlier visit: see whether another computer has been busy
 async function acctHello(h) { if (h.gid) { acct.gid = h.gid; store.set('gid', h.gid); } if (!h.email) return; acct.email = h.email; window.__acct = 1; drawAcct(); if (h.saveAt && h.saveAt !== acct.at) { const s = await ask('save'); if (s.ok && s.data) meetSave(s); } else if (!h.saveAt || store.get('dirty', 0)) pushSave(); }
+drawAcct();

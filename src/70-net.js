@@ -156,11 +156,11 @@ async function joinGame(code) {
     c.on('close', () => { if (net.host === c) { quitToMenu('The host left, so the squad is closed.'); } });
   });
 }
-// heartbeat, so a closed laptop or crashed tab is noticed within seconds
+// heartbeat, so a closed laptop or crashed tab is noticed. Patient enough for a slow computer that is still loading the map
 setInterval(() => {
   const now = performance.now(); if (now - (net.beat || now) > 6000) { for (const c of net.conns.values()) c.seen = now; net.seen = now; } net.beat = now;
-  if (net.role === 'host') { const st = (net.st ||= {}); st[net.id] = [myFps(), 0]; for (const k in st) if (k !== net.id && !net.conns.has(k)) delete st[k]; netCast({ t: 'hb', e: now, st }); for (const c of [...net.conns.values()]) if (now - c.seen > 9000) { c.gone(); c.close(); } }
-  else if (net.role === 'client' && net.phase !== 'menu') { netSend({ t: 'hb' }); if (now - net.seen > 10000) quitToMenu('Lost the connection to the host.'); }
+  if (net.role === 'host') { const st = (net.st ||= {}); st[net.id] = [myFps(), 0]; for (const k in st) if (k !== net.id && !net.conns.has(k)) delete st[k]; netCast({ t: 'hb', e: now, st }); for (const c of [...net.conns.values()]) if (now - c.seen > 22000) { c.gone(); c.close(); } }
+  else if (net.role === 'client' && net.phase !== 'menu') { netSend({ t: 'hb' }); if (now - net.seen > 24000) quitToMenu('Lost the connection to the host.'); }
 }, 2000);
 let netT = 0;
 function netStep(dt) { if (rangeOn) return;

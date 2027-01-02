@@ -95,6 +95,10 @@ const DISTRICTS = {
 };
 // which quarters each mission gets and roughly where (-1..1 across, -1..1 north to south)
 const MAP_DIST = {
+  vemork: [['village', -0.95, 0.9], ['hill', 0.95, 0.9], ['rail', 0, -1], ['trench', 0.95, -0.1], ['radio', 0.95, -0.95], ['depot', -0.95, -0.9]],
+  sasso: [['village', -0.95, 0.9], ['hill', -0.95, -0.1], ['fort', -0.95, -0.95], ['radio', 0.95, -0.95], ['trench', 0, -1], ['hill', 0.95, 0.9]],
+  entebbe: [['hangar', -0.95, 0.9], ['village', 0.95, 0.9], ['depot', 0.95, -0.9], ['check', -0.95, 0], ['hangar', -0.95, -0.9], ['fort', 0.95, 0]],
+  embassy: [['block', -0.95, 0.9], ['block', 0.95, 0.9], ['block', -0.95, -0.95], ['block', 0.95, -0.95], ['check', 0, 1], ['block', 0, -1]],
   makin: [['village', -0.95, -0.85], ['trench', 0.9, -0.1], ['hill', 0.95, -0.9], ['radio', -0.95, 0.1], ['depot', 0, -1], ['pier', 0.95, 0.45]],
   hoc: [['trench', -0.95, -0.25], ['fort', 0.95, -0.9], ['village', -0.9, -0.95], ['hill', 0.95, -0.15], ['trench', 0.05, -1], ['radio', -0.95, 0.25]],
   losbanos: [['farm', 0.95, 0.9], ['village', -0.95, 0.9], ['hill', -0.95, -0.2], ['check', 0.95, 0.2], ['rail', 0, -1], ['depot', 0.95, -0.9], ['village', -0.95, -0.95]],

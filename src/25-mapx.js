@@ -4,7 +4,7 @@ const GROW = 1.3;
 const gr = (v) => Math.round(v * GROW * 10) / 10;
 // then a whole ring of new ground goes round the outside (see 26-districts.js)
 const RINGW = { sea: [17, 7], default: [29, 30] };
-for (const o of OPS) if (!o.camp) {
+for (const o of OPS) if (!o.camp && !o.plain) {
   o.halfS = o.half; o.half0 = [Math.round(o.half[0] * GROW), Math.round(o.half[1] * GROW)]; const R = RINGW[o.land] || RINGW.default; o.half = [o.half0[0] + R[0], o.half0[1] + R[1]];
   for (const [k, q] of [['in0', o.in], ['out0', o.out]]) { q.x = gr(q.x); q.z = gr(q.z); if (q.vx) q.vx = gr(q.vx); o[k] = { x: q.x, z: q.z }; if (o.land !== 'sea' && q.veh !== 'boat' && o.id !== 'kohtang' && Math.abs(q.z) > o.half0[1] * 0.58) q.z = Math.round(q.z + Math.sign(q.z) * (R[1] - 1)); }
 }
@@ -130,6 +130,10 @@ const LANDMARKS = {
 };
 // which landmarks each mission gets, and roughly where (-1..1 across, -1..1 north to south)
 const MAP_MARKS = {
+  vemork: [['mast', 0.85, -0.85], ['logs', -0.7, 0.6], ['logs', 0.6, 0.75], ['camp', -0.85, -0.7], ['bunker', 0.85, -0.2], ['barn', -0.85, 0.85]],
+  sasso: [['chapel', -0.8, -0.1], ['logs', -0.4, 0.75], ['camp', -0.85, 0.75], ['ruins', 0.9, -0.85], ['well', -0.25, 0.4], ['statue', -0.35, 0.1]],
+  entebbe: [['hay', -0.85, -0.1], ['watertower', -0.9, -0.9], ['mast', 0.9, -0.85], ['containers', 0.8, 0.85], ['lot', -0.75, 0.9], ['barn', 0.9, -0.1]],
+  embassy: [['fountain', -0.35, 0.85], ['statue', 0.5, 0.75], ['lot', -0.8, 0.6], ['market', 0.85, 0.5], ['orchard', 0.1, -0.95], ['chapel', -0.85, -0.9]],
   makin: [['lighthouse', 0.85, 0.6], ['camp', -0.75, -0.75], ['boat', 0.5, 0.7], ['logs', -0.75, 0.45], ['ruins', 0.75, -0.65], ['well', -0.4, -0.3], ['hay', -0.75, 0.75]],
   hoc: [['hedgehogs', -0.6, 0.55], ['hedgehogs', 0.55, 0.55], ['ruins', -0.7, -0.8], ['bunker', 0.75, -0.75], ['mast', 0, -0.9], ['boat', 0.8, 0.7], ['camp', -0.85, -0.3]],
   losbanos: [['chapel', -0.8, 0.5], ['watertower', 0.85, 0.45], ['paddy', 0.6, 0.75], ['paddy', -0.6, 0.85], ['barn', 0.8, -0.85], ['hay', -0.8, -0.85], ['orchard', 0.9, -0.2]],

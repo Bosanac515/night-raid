@@ -16,6 +16,7 @@ const STOP = 0.98, FREE = 100000, FREE_GBS = 13000, ROOM_GB = 0.128, PING_MS = 4
 const today = () => new Date().toISOString().slice(0, 10);
 const enc = new TextEncoder(), MAX_PLAYERS = 8, MAX_BYTES = 131072, KEEP = 60 * 60 * 24 * 60, STRIKES = 3, LONGEST = 200, SAVE_MAX = 180000;
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+const sha = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s))));
 async function mark(word, salt) { const k = await crypto.subtle.importKey('raw', enc.encode(word), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return hex(await crypto.subtle.sign('HMAC', k, enc.encode(salt))); }
 const tidy = (s) => String(s || '').trim().toLowerCase().slice(0, LONGEST);
 const cookie = (req) => /(?:^|;\s*)nr=([0-9a-f]{64})/.exec(req.headers.get('Cookie') || '')?.[1] || '';
@@ -56,7 +57,7 @@ async function googleUser(env, token) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), path = url.pathname, room = /^\/room\/([A-Z]{4})$/.exec(path);
-    if (!room && !['/hello', '/unlock', '/lock', '/bans', '/unban', '/usage', '/google', '/save'].includes(path)) return new Response('Not found', { status: 404 });
+    if (!room && !['/hello', '/unlock', '/lock', '/bans', '/unban', '/usage', '/google', '/save', '/guns'].includes(path)) return new Response('Not found', { status: 404 });
     const gate = env.GATE.getByName('gate'), w = await words(env), ip = address(req);
     // only our own page may send anything, so another site cannot spend someone's tries for them
     const origin = req.headers.get('Origin'); if (origin && origin !== url.origin) return new Response('Wrong place', { status: 403 });
@@ -93,6 +94,12 @@ export default {
       if (!who.role || !who.sub) return new Response('Sign in with Google first', { status: 401 }); if (req.method === 'GET') return json(await gate.load(who.sub));
       if (req.method !== 'POST') return new Response('No', { status: 405 }); if (Number(req.headers.get('Content-Length') || 0) > SAVE_MAX + 2000) return json({ error: 'That save is too big.' }, 413);
       let b = null; try { b = JSON.parse(await req.text()); } catch { /* not ours */ } if (!b || typeof b.data !== 'string' || b.data.length > SAVE_MAX) return json({ error: 'That is not a save.' }, 400); return json(await gate.keep(who.sub, b.data, Number(b.was) || 0, !!b.force));
+    }
+    // the community rack: guns your friends have built. Only people on the guest list can look or add
+    if (path === '/guns') {
+      if (!who.role) return new Response('Friends only', { status: 401 }); const me = who.sub || 'k' + (await sha(cookie(req))).slice(0, 20); let m = null;
+      if (req.method === 'POST') { if (Number(req.headers.get('Content-Length') || 0) > 2500) return json({ error: 'Too big' }, 413); try { m = JSON.parse(await req.text()); } catch { return json({ error: 'That is not a gun.' }, 400); } } else if (req.method !== 'GET') return new Response('No', { status: 405 });
+      const r = await gate.guns(me, who.role, m); return json(r, r.error ? 400 : 200);
     }
     if (path === '/usage') return who.role ? json(who.usage) : new Response('Friends only', { status: 401 });
     if (path === '/bans') return who.role === 'owner' ? json({ bans: await gate.bans() }) : new Response('Owner only', { status: 403 });
@@ -162,6 +169,18 @@ export class Gate extends DurableObject {
     return { role: good && (!banned || s.role === 'owner') ? s.role : null, banned: banned && !(good && s.role === 'owner'), usage: this.usage(cap) };
   }
   forget(token) { this.add(1, 0, 0, 0); this.sql.exec('DELETE FROM sessions WHERE token = ?', token); this.sql.exec('DELETE FROM people WHERE token = ?', token); }
+  guns(me, role, m) {
+    this.add(1, 0, m ? 1 : 0, 0); this.sql.exec('CREATE TABLE IF NOT EXISTS guns (id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT, byn TEXT, n TEXT, w TEXT, p TEXT, at INTEGER)'); this.sql.exec('CREATE TABLE IF NOT EXISTS likes (gun INTEGER, who TEXT, PRIMARY KEY (gun, who))');
+    const txt = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
+    if (m?.add) {
+      const a = m.add, p = {}; for (const [k, v] of Object.entries(a.p && typeof a.p === 'object' ? a.p : {}).slice(0, 10)) if (/^[a-z]{2,8}$/.test(k) && /^[\w-]{1,16}$/.test(String(v))) p[k] = String(v); const n = txt(a.n, 22), w = txt(a.w, 16); if (!n || !/^[\w-]{2,16}$/.test(w)) return { error: 'That is not a gun.' };
+      const same = this.sql.exec('SELECT id FROM guns WHERE who = ? AND n = ?', me, n).toArray()[0]; if (same) this.sql.exec('UPDATE guns SET w = ?, p = ?, byn = ?, at = ? WHERE id = ?', w, JSON.stringify(p), txt(a.by, 14), Date.now(), same.id);
+      else { if (this.sql.exec('SELECT COUNT(*) AS c FROM guns WHERE who = ?', me).toArray()[0].c >= 12) return { error: 'You have twelve up already. Take one down first.' }; if (this.sql.exec('SELECT COUNT(*) AS c FROM guns').toArray()[0].c >= 200) return { error: 'The rack is full.' }; this.sql.exec('INSERT INTO guns (who, byn, n, w, p, at) VALUES (?, ?, ?, ?, ?, ?)', me, txt(a.by, 14), n, w, JSON.stringify(p), Date.now()); }
+    }
+    if (m?.like) { const g = Number(m.like) | 0; if (this.sql.exec('SELECT 1 FROM likes WHERE gun = ? AND who = ?', g, me).toArray().length) this.sql.exec('DELETE FROM likes WHERE gun = ? AND who = ?', g, me); else if (this.sql.exec('SELECT 1 FROM guns WHERE id = ?', g).toArray().length) this.sql.exec('INSERT INTO likes VALUES (?, ?)', g, me); }
+    if (m?.del) { const g = Number(m.del) | 0, own = this.sql.exec('SELECT who FROM guns WHERE id = ?', g).toArray()[0]; if (own && (own.who === me || role === 'owner')) { this.sql.exec('DELETE FROM guns WHERE id = ?', g); this.sql.exec('DELETE FROM likes WHERE gun = ?', g); } }
+    return { guns: this.sql.exec('SELECT g.id, g.who, g.byn, g.n, g.w, g.p, (SELECT COUNT(*) FROM likes l WHERE l.gun = g.id) AS likes, (SELECT COUNT(*) FROM likes l WHERE l.gun = g.id AND l.who = ?) AS liked FROM guns g ORDER BY likes DESC, g.at DESC LIMIT 200', me).toArray().map((g) => ({ id: g.id, by: g.byn, n: g.n, w: g.w, p: JSON.parse(g.p), likes: g.likes, liked: !!g.liked, mine: g.who === me })) };
+  }
   bans() { this.add(1, 0, 0, 0); return this.sql.exec('SELECT ip, at FROM fails WHERE n >= ? ORDER BY at DESC LIMIT 100', STRIKES).toArray(); }
   lift(ip) { this.add(1, 0, 0, 0); this.sql.exec('DELETE FROM fails WHERE ip = ?', ip); }
 }

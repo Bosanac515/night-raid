@@ -18,13 +18,14 @@ function sight(g, p) {
   if (p.start) { if (game.alert || p.lastShot < 5 || Math.hypot(p.pos.x - p.start.x, p.pos.z - p.start.z) > 3) p.start = null; else if (g.pos.distanceTo(p.pos) > 5) return 0; } if (game.flyT > 0 && !busy(g)) return g.pos.distanceTo(p.pos) < 1.6 ? 0.8 : 0; const tower = g.plan.k === 'tower', alert = busy(g), range = (alert ? 44 : tower ? 36 : g.mood > 0 ? 30 : 25) * (0.8 + D().see * 0.2) * (game.power || alert || game.op ? 1 : 0.72), d = g.pos.distanceTo(p.pos); if (d > range) return 0;
   const face = Math.cos(angDiff(g.yaw + (g.headYaw || 0), yawTo(g.pos, p.pos))); if (face < (alert ? -0.2 : 0.42) && d > 1.25 && !(tower && p.lit)) return 0;
   _eye.copy(g.pos); _eye.y += 1.3; _tg.copy(p.pos); _tg.y += p.rag ? 0.35 : p.crouch ? 0.8 : 1.3; if (!canSee(_eye, _tg)) { if (p.crouch || d > 14) return 0; _tg.y -= 0.7; if (!canSee(_eye, _tg)) return 0; }
+  if (p.conv) return 0;
   if (p.dis && !alert) { if (p.sus > 0 && d < 20) return 2.2; const sharp = g.type === 'officer' || (g.mood > 0 && d < 7) || (p.dis === 1 && p.speed > 5 && d < 9); if (!sharp || d > 9) return 0; return ((0.42 * (1 - d / 10)) / (hasSkill(p, 'actor') ? 2 : 1)) * (p.dis === 2 ? 0.45 : 1) * D().see; }
   let v = (!p.lit && hasSkill(p, 'dark') ? 0.8 : 1) * (!p.lit && !alert && shadeOf(p) ? (p.crouch ? 0.6 : 0.78) : 1) * 1.85 * Math.pow(1 - d / range, 1.5) + 0.07; if (face < 0.75 && !alert) v *= 0.55; if (p.crouch || p.rag) { v *= 0.5 * (hasSkill(p, 'low') ? 0.75 : 1); if (inGrass(p.pos.x, p.pos.z) && d > 2.3) return v * (p.lit ? 0.4 : alert ? 0.2 : g.state === 'search' && d < 5 ? 0.35 : 0.03); }
   if (p.lit) v = v * 2 + 0.9; if (p.sprint) v *= 1.35; if (p.bot) v *= alert ? 0.8 : 0.14; if (g.mood > 0) v *= 1.35; if (alert) v = v * 2.4 + 0.5; return v * D().see;
 }
 
 function noise(at, r, kind, by) {
-  if (!isHost() || game.phase !== 'play') return; r *= D().hear * (game.bangT > 0 ? 0.12 : 1);
+  if (!isHost() || game.phase !== 'play' || (by?.conv && kind !== 'gun')) return; r *= D().hear * (game.bangT > 0 ? 0.12 : 1);
   for (const g of guards) {
     if (!active(g)) continue; const d = Math.hypot(g.pos.x - at.x, g.pos.z - at.z); if (d > r) continue; if (g.state === 'nap' && d > r * (kind === 'gun' ? 0.7 : 0.4)) continue; if (kind === 'step' && by?.dis && by.speed < 5) continue;
     if (busy(g)) { if (g.seenT > 1.5 && kind !== 'music' && kind !== 'can') g.lastSeen.set(at.x, 0, at.z); continue; }

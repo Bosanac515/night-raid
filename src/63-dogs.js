@@ -1,5 +1,5 @@
 // ===== Guard dogs. They smell you where guards cannot see you. Nobody hurts a dog here: bring treats, hide your scent, or make a friend =====
-const K9 = { cabanatuan: 3, makin: 1, hoc: 2, losbanos: 2, sontay: 2, iran: 1, grenada: 1, modelo: 3, panama: 2, bosnia: 3, nasiriyah: 2, tikrit: 2, abbottabad: 2, barisha: 3, nigeria: 2, caracas: 3 };
+const K9 = { vemork: 2, sasso: 1, entebbe: 1, cabanatuan: 3, makin: 1, hoc: 2, losbanos: 2, sontay: 2, iran: 1, grenada: 1, modelo: 3, panama: 2, bosnia: 3, nasiriyah: 2, tikrit: 2, abbottabad: 2, barisha: 3, nigeria: 2, caracas: 3 };
 const dogsFor = (id, diff) => { const n = K9[id] || 0; return n ? Math.max(1, n + [-1, 0, 1, 2][diff]) : 0; };
 const DST = ['walk', 'sniff', 'chase', 'bite', 'eat', 'calm', 'friend', 'scared', 'mourn'], DOG_N = ['Biscuit', 'Waffles', 'Sergeant', 'Pickle', 'Moose', 'Noodle', 'Captain Fluff'];
 const DOG_C = [['#b8743a', '#3a2a28'], ['#8a5a34', '#241c20'], ['#d8a860', '#6a4528'], ['#5a5a68', '#26262f']];

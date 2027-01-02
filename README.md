@@ -44,7 +44,7 @@ Edit the files in `src/`, run `python3 build.py`, then commit `public/index.html
 
 ## Play
 
-- **Story** tab: twenty raids in order, 1942 to 2026, on a spinning globe. Finishing one opens the next.
+- **Story** tab: twenty-five raids in order, 1942 to 2026, a prologue and a few surprises, on a spinning globe. Finishing one opens the next.
   Friends join the host's chosen mission.
 - Versus matches can be Quick, Normal, Long or Marathon.
 - **M** turns on proximity chat: friends near you hear you, and so do guards.

@@ -13,7 +13,7 @@ const ACTS = [
   ['Moving', [['KeyW', 'Forward'], ['KeyS', 'Back'], ['KeyA', 'Left'], ['KeyD', 'Right'], ['Space', 'Jump, climb'], ['ShiftLeft', 'Run'], ['KeyC', 'Crouch, slide']]],
   ['Fighting', [['Mouse0', 'Fire'], ['Mouse2', 'Aim'], ['KeyR', 'Reload'], ['KeyV', 'Bonk, takedown'], ['KeyG', 'Explosive'], ['KeyT', 'Gadget'], ['Digit4', 'Strap on armor'], ['Digit5', 'Shield'], ['Digit1', 'Main gun'], ['Digit2', 'Second gun'], ['Digit3', 'Melee'], ['KeyY', 'Inspect your weapon'], ['Comma', 'Lean left (or Q while aiming)'], ['Period', 'Lean right (or E while aiming)']]],
   ['Hands and stealth', [['KeyF', 'Use'], ['KeyE', 'Drag, let go'], ['KeyU', 'Whistle'], ['KeyL', 'Night vision or torch'], ['KeyZ', 'Mark a guard or ping (hold: sync fire)']]],
-  ['Squad', [['KeyQ', 'Orders (hold)'], ['KeyB', 'Emotes (hold)'], ['Tab', 'Inventory, scoreboard (hold)'], ['KeyX', 'Class kit'], ['Digit6', 'Master move'], ['KeyH', 'Swap teammate'], ['KeyN', 'Walkie-talkie (hold)'], ['KeyM', 'Proximity mic']]],
+  ['Squad', [['KeyQ', 'Orders (hold)'], ['KeyB', 'Emotes (hold)'], ['Tab', 'Inventory, scoreboard (hold)'], ['KeyX', 'Class kit'], ['Digit6', 'Master move'], ['KeyH', 'Swap teammate'], ['KeyN', 'Walkie-talkie (hold)'], ['KeyM', 'Proximity mic'], ['KeyJ', 'Map']]],
   ['Menu', [['KeyP', 'Pause'], ['F1', 'Key hints']]],
 ];
 const ACT_ALL = ACTS.flatMap((g) => g[1].map((a) => a[0])), ACT_N = Object.fromEntries(ACTS.flatMap((g) => g[1]));
@@ -27,7 +27,7 @@ const KEY_N = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', C
 const codeName = (c) => (!c ? 'None' : KEY_N[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num '));
 // ---- controller: each button has a tap and a hold. Numbers are the browser's standard layout
 const PAD_BTN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
-const PAD0 = { 0: ['Space', ''], 1: ['KeyC', ''], 2: ['use', 'KeyE'], 3: ['swap', 'Digit3'], 4: ['KeyT', 'KeyL'], 5: ['KeyG', ''], 6: ['Mouse2', ''], 7: ['Mouse0', ''], 8: ['KeyX', 'Digit6'], 9: ['KeyP', ''], 10: ['ShiftLeft', ''], 11: ['KeyV', ''], 12: ['Digit4', 'Tab'], 13: ['KeyU', 'Digit5'], 14: ['KeyZ', 'KeyQ'], 15: ['KeyY', 'KeyB'] };
+const PAD0 = { 0: ['Space', ''], 1: ['KeyC', ''], 2: ['use', 'KeyE'], 3: ['swap', 'Digit3'], 4: ['KeyT', 'KeyL'], 5: ['KeyG', ''], 6: ['Mouse2', ''], 7: ['Mouse0', ''], 8: ['KeyX', 'Digit6'], 9: ['KeyP', 'KeyJ'], 10: ['ShiftLeft', ''], 11: ['KeyV', ''], 12: ['Digit4', 'Tab'], 13: ['KeyU', 'Digit5'], 14: ['KeyZ', 'KeyQ'], 15: ['KeyY', 'KeyB'] };
 const padMap = JSON.parse(JSON.stringify(Object.assign({}, PAD0, store.get('padmap', {}))));
 const padBtnOf = (a) => { for (const k of [0, 1]) for (const b of PAD_BTN) if (padMap[b]?.[k] === a) return [b, k]; if (a === 'KeyF' || a === 'KeyR') { const q = padBtnOf('use'); return q; } return null; };
 const PAD_LAYOUT = { 'Night Raid': {}, 'Jump on shoulder': { 4: ['Space', ''], 0: ['KeyT', ''] }, 'Tactical': { 1: ['KeyV', ''], 11: ['KeyC', ''] }, 'Left handed triggers': { 6: ['Mouse0', ''], 7: ['Mouse2', ''], 4: ['KeyG', ''], 5: ['KeyT', ''] } };

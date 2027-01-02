@@ -1,4 +1,4 @@
-// ===== The twenty raids, in order =====
+// ===== The first twenty raids, in order. Five more are slotted in by 24-oplist2.js =====
 const ERA_NAMES = [[1942, '1942–45', 'Rifles and grenades'], [1970, '1970–83', 'Early black rifles, heavy guns'], [1989, '1989–95', 'Carbines and breaching'], [2003, '2003–11', 'Modern carbines'], [2012, '2012–26', 'The newest kit']];
 const OPS = [
   { id: 'makin', year: 1942, n: 'Makin Island', place: 'Gilbert Islands, Pacific', ll: [3.07, 172.9], era: 1945, land: 'jungle', sky: 'dawn', half: [34, 52], brief: 'Hit the island garrison and get back to the boats.',
