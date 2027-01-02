@@ -59,7 +59,7 @@ function opSpots(A) {
 }
 // building a map is only done once, so looking at the plan costs nothing when you then play it
 const opArena = (id) => (arenaCache['op:' + id] ||= buildOpWorld(id));
-const prepSaved = (id) => { if (opDef(id)?.boss) return 0; const s = opSpots(opArena(id)), p = prof.prep?.[id] || {}, ok = (list, v) => { const q = list.find((e) => e.id === v); return q && prepOpen(id, q) ? v : list[0].id; }; return { in: ok(s.ins, p.in), out: ok(s.outs, p.out), kit: ok(OP_KITS, p.kit) }; };
+const prepSaved = (id) => { const od = opDef(id); if (od?.war) return { wn: prof.warN || 35 }; if (od?.boss) return 0; const s = opSpots(opArena(id)), p = prof.prep?.[id] || {}, ok = (list, v) => { const q = list.find((e) => e.id === v); return q && prepOpen(id, q) ? v : list[0].id; }; return { in: ok(s.ins, p.in), out: ok(s.outs, p.out), kit: ok(OP_KITS, p.kit) }; };
 const prepChoose = (id, k, v) => { (prof.prep ||= {})[id] = { ...prepSaved(id), [k]: v }; };
 const cleanPrep = (A, p) => { const s = opSpots(A), pick2 = (list, v) => list.find((e) => e.id === v) || list[0]; return { in: pick2(s.ins, p?.in).id, out: pick2(s.outs, p?.out).id, kit: pick2(OP_KITS, p?.kit).id }; };
 // after a win: note what was pulled off, and say what that opened

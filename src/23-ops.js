@@ -107,7 +107,7 @@ const VEH_SEAT = { heli: 1.0, boat: 0.55, truck: 1.1, plane: 1.1 };
 
 // ---- world building
 function buildOpWorld(id) {
-  const op = opDef(id), L2 = LAND[op.land], K = kit(900 + OPS.indexOf(op) * 7); const [hw, hd] = op.half; K.hw = hw; K.hd = hd; const M = opMaker(K, op, L2), P = ((M.marks = []), op.boss ? M : opGrown(M, op)); if (op.boss) { M.grass = []; M.slabs = []; M.slab = (x, z, w, d) => { M.clear(x, z, w / 2 + 1); M.slabs.push({ x, z, w, d }); K.box(x, z, w, d, 0.85, '#b8b0c8', TX.stone); K.B.t(TX.flat).box(x, 0.87, z, w - 0.6, 0.05, d - 0.6, '#d0c8e0'); }; op.build(M); } else { op.build(P); opExtras(P, M, op); }
+  const op = opDef(id), L2 = LAND[op.land], K = kit(900 + OPS.indexOf(op) * 7); const [hw, hd] = op.half; K.hw = hw; K.hd = hd; const M = opMaker(K, op, L2), P = ((M.marks = []), op.boss || op.war ? M : opGrown(M, op)); if (op.boss || op.war) { M.grass = []; M.slabs = []; M.slab = (x, z, w, d) => { M.clear(x, z, w / 2 + 1); M.slabs.push({ x, z, w, d }); K.box(x, z, w, d, 0.85, '#b8b0c8', TX.stone); K.B.t(TX.flat).box(x, 0.87, z, w - 0.6, 0.05, d - 0.6, '#d0c8e0'); }; op.build(M); } else { op.build(P); opExtras(P, M, op); }
   // the edge of the map: invisible, with scenery beyond it
   for (const [x, z, a, b] of [[0, -hd - 0.5, hw * 2 + 2, 1], [0, hd + 0.5, hw * 2 + 2, 1], [-hw - 0.5, 0, 1, hd * 2], [hw + 0.5, 0, 1, hd * 2]]) K.sol(x - a / 2, 0, z - b / 2, x + a / 2, 9, z + b / 2, { noClimb: true, see: false, shot: false });
   // ground, painted where paths, floors and water go
@@ -149,7 +149,7 @@ function opBegin(id) {   // every screen: the world is already switched
   buildNav();
 }
 function opPeople() {   // guards and whoever needs getting out
-  if (game.op.def.boss) { huntBegin(game.op.def); return; }
+  if (game.op.def.boss) { huntBegin(game.op.def); return; } if (game.op.def.war) { warBegin(game.op.def); return; }
   for (const g of arena.M.guards) { if (g.x2 && g.x2 > D().extra) continue; addGuard({ ...g }); }
   // harder nights bring company
   const posts = arena.M.guards.filter((g) => g.k === 'patrol' && !g.boss && g.opI === undefined); for (let i = 0; i < Math.min(D().extra, posts.length * 2); i++) { const q = posts[i % posts.length]; addGuard({ ...q, type: i > 2 ? 'vet' : 'grunt', pts: [...q.pts].reverse() }); }
@@ -164,7 +164,7 @@ const opDone = (i) => !!game.fl['o' + i];
 const opOpen = (o) => o.after === undefined || [o.after].flat().every(opDone);
 function opTasks() {
   const O = game.op, out = [], add = (id, t, done, at, tag, opt) => out.push({ id, t, done: !!done, at, tag, opt });
-  if (hunt) return huntTasks(); modTasks(add); if (!game.mod?.only) O.obj.forEach((o, i) => { if (!opOpen(o)) return; const held = o.k === 'hold' ? ` ${Math.min(o.secs, game.fl['p' + i] || 0)}/${o.secs}s` : ''; let at = [[o.x, 2.4, o.z]]; if (o.k === 'ko') { const g = guards.find((q) => q.plan.opI === i); if (g) at = [[g.pos.x, g.pos.y + 2.5, g.pos.z]]; } add('o' + i, o.l + held, opDone(i), at, o.tag, o.opt); });
+  if (war) return warTasks(); if (hunt) return huntTasks(); modTasks(add); if (!game.mod?.only) O.obj.forEach((o, i) => { if (!opOpen(o)) return; const held = o.k === 'hold' ? ` ${Math.min(o.secs, game.fl['p' + i] || 0)}/${o.secs}s` : ''; let at = [[o.x, 2.4, o.z]]; if (o.k === 'ko') { const g = guards.find((q) => q.plan.opI === i); if (g) at = [[g.pos.x, g.pos.y + 2.5, g.pos.z]]; } add('o' + i, o.l + held, opDone(i), at, o.tag, o.opt); });
   if (flag('need')) { if (pows.length && !game.mod?.only) add('bring', `Get everyone aboard ${game.saved}/${pows.length}`, game.saved >= pows.length, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); add('leave', `Get to ${O.exit.n}`, false, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); }
   sideTasks(add); return out;
 }
@@ -175,7 +175,7 @@ function opAct(p, m) {   // host: something you held F for
   if (o.k === 'free') { const n = pows.find((q) => q.obj === i); if (n) { n.state = 'follow'; n.leader = p.id; } setFlag('o' + i); award(p, o.look === 'officer' ? 'GOT THEM' : 'FREED', 200); feed(who(p), ` · ${o.l}`); }
 }
 function opStep(dt) {
-  if (hunt) return;
+  if (hunt || war) return;
   const O = game.op, hum = humans().filter((p) => !p.out && !p.down && !p.in);
   for (const f of O.fuse) if ((f.t -= dt) <= 0 && !f.done) { f.done = true; const o = O.obj[f.i]; hostBoom(V(o.x, 1, o.z), f.by, 'dynamite'); if (!opDone(f.i)) { setFlag('o' + f.i); award(players.get(f.by), 'DEMOLISHED', 200); } }
   O.fuse = O.fuse.filter((f) => !f.done);
@@ -193,7 +193,7 @@ function opFlag(m) {   // every screen: a job was done
 }
 function opBlast(p) { if (!game.op) return; game.op.obj.forEach((o, i) => { if (o.k === 'boom' && !opDone(i) && opOpen(o) && Math.hypot(o.x - p.x, o.z - p.z) < 4) setFlag('o' + i); }); }
 function opFind(at, fast) {   // what F does where you stand
-  if (hunt) return null; const O = game.op; for (let i = 0; i < O.obj.length; i++) { const o = O.obj[i]; if (opDone(i) || !opOpen(o) || o.k === 'ko' || o.k === 'hold') continue; if (!at(o, o.k === 'free' ? 2.6 : 3, 0.2)) continue; const caged = o.k === 'free' && o.look !== 'officer'; if (caged && !(game.key || game.plan.tool === 'keys')) return { a: 'op', i, T: 0, lock: true, s: `Press F to pick the lock: ${o.l.toLowerCase()}` }; return { a: 'op', i, T: caged ? 0.8 : o.T * fast, s: caged ? `Hold F to unlock (you have the keys): ${o.l.toLowerCase()}` : `Hold F: ${o.l.toLowerCase()}`, pose: o.k === 'boom' ? 'plant' : 'work' }; }
+  if (hunt || war) return null; const O = game.op; for (let i = 0; i < O.obj.length; i++) { const o = O.obj[i]; if (opDone(i) || !opOpen(o) || o.k === 'ko' || o.k === 'hold') continue; if (!at(o, o.k === 'free' ? 2.6 : 3, 0.2)) continue; const caged = o.k === 'free' && o.look !== 'officer'; if (caged && !(game.key || game.plan.tool === 'keys')) return { a: 'op', i, T: 0, lock: true, s: `Press F to pick the lock: ${o.l.toLowerCase()}` }; return { a: 'op', i, T: caged ? 0.8 : o.T * fast, s: caged ? `Hold F to unlock (you have the keys): ${o.l.toLowerCase()}` : `Hold F: ${o.l.toLowerCase()}`, pose: o.k === 'boom' ? 'plant' : 'work' }; }
   if (flag('need') && Math.hypot(O.exit.x - me.pos.x, O.exit.z - me.pos.z) < 6) { const rest = pows.some((n) => n.state !== 'aboard'), others = humans().filter((p) => !p.out).length > 1; if (rest || others) return { a: 'exit', i: 0, T: 2, s: rest ? 'Hold F to leave without everyone' : 'Hold F to leave without the others' }; }
   return null;
 }
@@ -226,7 +226,7 @@ function opPlanMap(c, w, h) {
   return at;
 }
 function opShots() {
-  const O = game.op, op = O.def; if (hunt) { const B = hunt, y = B.y + (B.k === 'walker' ? 5.6 : B.k === 'hornet' ? 0 : 2.6); return [{ T: 5, at: [[0, 1.5, 0], [0, 1.5, 0]], from: () => [-26, 24, 34], to: () => [-15, 15, 24], h: `${op.n}, ${op.year}`, s: () => op.brief, tag: [] }, { T: 6.5, at: [[B.x, y, B.z], [B.x, y, B.z]], from: () => [B.x + 9, B.y + 2.2, B.z + 12], to: () => [B.x - 7, B.y + 5.5, B.z + 9], h: 'How to beat it', s: () => `${op.tip.join('. ')}. Green crates refill your ammo.`, tag: [] }]; } const first = O.obj[0], look = (x, z, back, up) => ({ at: [[x, 1.5, z], [x, 1.5, z]], from: () => [x - back, up, z + back], to: () => [x - back * 0.55, up * 0.7, z + back * 0.62] });
+  const O = game.op, op = O.def; if (war) return [{ T: 5.5, at: [[0, 1, 20], [0, 1, -10]], from: () => [-34, 30, 62], to: () => [-16, 17, 40], h: `${op.n}, ${op.year}`, s: () => op.brief, tag: war.flags.map((f) => [WFL[f.i], f.x, 7, f.z]) }, { T: 5.5, at: [[0, 2, op.half[1] - 14], [0, 2, op.half[1] - 20]], from: () => [9, 5, op.half[1] - 2], to: () => [5, 3.5, op.half[1] - 4], h: 'How it works', s: () => 'You are with the blue army. Stand near a flag to take it. Every soldier lost costs a ticket, and holding more flags drains theirs. First army out of tickets loses. Green crates refill ammo.', tag: [] }]; if (hunt) { const B = hunt, y = B.y + (B.k === 'walker' ? 5.6 : B.k === 'hornet' ? 0 : 2.6); return [{ T: 5, at: [[0, 1.5, 0], [0, 1.5, 0]], from: () => [-26, 24, 34], to: () => [-15, 15, 24], h: `${op.n}, ${op.year}`, s: () => op.brief, tag: [] }, { T: 6.5, at: [[B.x, y, B.z], [B.x, y, B.z]], from: () => [B.x + 9, B.y + 2.2, B.z + 12], to: () => [B.x - 7, B.y + 5.5, B.z + 9], h: 'How to beat it', s: () => `${op.tip.join('. ')}. Green crates refill your ammo.`, tag: [] }]; } const first = O.obj[0], look = (x, z, back, up) => ({ at: [[x, 1.5, z], [x, 1.5, z]], from: () => [x - back, up, z + back], to: () => [x - back * 0.55, up * 0.7, z + back * 0.62] });
   return [{ T: 5.5, ...look(0, 0, op.half[0] * 0.8, 34), h: `${op.n}, ${op.year}`, s: () => op.brief, tag: [] },
     { T: 4.6, ...look(first.x, first.z, 11, 11), h: 'The job', s: () => O.obj.filter((o) => !o.opt).map((o) => o.l).slice(0, 4).join('. ') + '.', tag: O.obj.slice(0, 4).map((o) => [o.tag, o.x, 3, o.z]) },
     { T: 4.6, ...look(O.exit.x, O.exit.z, 11, 9), h: 'The way out', s: () => `${O.exit.d} You go in with: ${ERA_KIT[op.era][2].toLowerCase()}.`, tag: [['WAY OUT', O.exit.x, 4, O.exit.z]] }];
