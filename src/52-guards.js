@@ -71,7 +71,7 @@ function directorStep(dt) {
 }
 
 function guardStep(g, dt) {
-  if (g.ko) { g.koT += dt; return; } if (g.state === 'held') { heldStep(g, dt); return; } g.seenT += dt; g.stateT += dt; g.mood = Math.max(0, g.mood - dt);
+  if (g.ko) { g.koT += dt; return; } if (g.state === 'held') { heldStep(g, dt); return; } if (dazeStep(g, dt)) { stand(g, dt); return; } g.seenT += dt; g.stateT += dt; g.mood = Math.max(0, g.mood - dt);
   if ((g.senseT -= dt) <= 0 && g.state !== 'nap') {
     const st = 0.12; g.senseT = st; let best = null, bv = 0; for (const p of players.values()) if (!p.down && !p.aboard) { const v = sight(g, p) * (busy(g) && p.id === g.target ? 1.25 : 1); if (v > bv) { bv = v; best = p; } }
     if (best) {

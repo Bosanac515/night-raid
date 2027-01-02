@@ -96,13 +96,14 @@ class RoomPeer extends Ears {
   destroy() { if (this.destroyed) return; this.push(); this.destroyed = true; clearInterval(this.tick); clearInterval(this.ping); for (const w of [...this.wires.values()]) w.drop(true); for (const v of [...this.voices.values()]) v.close(true); this.ws.close(1000); } reconnect() {}
 }
 const loadPeer = () => (ownServer || window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = PEER_JS; s.onload = ok; s.onerror = () => no(new Error('Could not load the co-op library. Check your connection.')); document.head.append(s); }));
-function netSend(m) { if (net.host?.open) net.host.send(m); }
-function netCast(m, except) { if (net.peer instanceof RoomPeer) { if (!net.conns.size) return; const all = [...net.conns.values()]; if (all.every((c) => c.ready && !c.direct)) { const x = except && net.conns.get(except); net.peer.line('*' + (x ? x.peer : ''), m); return; } } let s; for (const [id, c] of net.conns) if (id !== except && c.open && c.ready) { if (c.text) c.text((s ||= JSON.stringify(m))); else c.send(m); } }
+const LOBBY_MSG = ['card', 'sug', 'hb', 'roster', 'start', 'lobby', 'hello'];
+function netSend(m) { if (rangeOn && !LOBBY_MSG.includes(m.t)) return; if (net.host?.open) net.host.send(m); }
+function netCast(m, except) { if (rangeOn && !LOBBY_MSG.includes(m.t)) return; if (net.peer instanceof RoomPeer) { if (!net.conns.size) return; const all = [...net.conns.values()]; if (all.every((c) => c.ready && !c.direct)) { const x = except && net.conns.get(except); net.peer.line('*' + (x ? x.peer : ''), m); return; } } let s; for (const [id, c] of net.conns) if (id !== except && c.open && c.ready) { if (c.text) c.text((s ||= JSON.stringify(m))); else c.send(m); } }
 function netTell(id, m) { const c = net.conns.get(id); if (c?.open) c.send(m); }
 const roomSize = () => ((net.phase === 'game' ? game.vs : prof.play === 'vs') ? 8 : 4), freeSlot = () => Array.from({ length: roomSize() }, (_, i) => i).find((s) => !net.roster.some((r) => r.slot === s));
 const cleanName = (s) => String(s || '').replace(/[^\p{L}\p{N} _.\-!?]/gu, '').trim().slice(0, 14) || 'Rookie';
-const cleanCard = (m) => ({ name: cleanName(m?.name), load: cleanLoad(m?.load), sk: (m?.sk | 0) & 0xfffff });
-const myCard = () => cleanCard({ name: store.get('name', ''), load: curLoad(), sk: prof.sk });
+const cleanCard = (m) => ({ name: cleanName(m?.name), load: cleanLoad(m?.load), look: cleanLook(m?.look), sk: (m?.sk | 0) & 0xfffff });
+const myCard = () => cleanCard({ look: prof.look, name: store.get('name', ''), load: curLoad(), sk: prof.sk });
 
 function netReset() {
   for (const c of net.calls.values()) c.close?.(); net.calls.clear(); voice.dropAll(); leaveLobbyLook(); const p = net.peer; net.peer = null; net.host = null; net.conns.clear(); if (p && !p.destroyed) p.destroy();
@@ -122,7 +123,7 @@ async function hostGame() {
         id = 'p' + Math.random().toString(36).slice(2, 7); const r = { id, slot, pid: c.peer, ...cleanCard(m) }; net.conns.set(id, c);
         if (net.phase === 'game') { if (game.vs && MODES[game.vs.mode].teams) { const n = [0, 0]; for (const q of players.values()) n[q.team]++; r.team = n[0] <= n[1] ? 0 : 1; } cast({ t: 'join', r }); net.roster.push(r); c.ready = true; c.send({ t: 'welcome', id, roster: net.roster, dn: [game.diff, game.plan, game.opId, game.prep], vs: game.vs ? vsState() : 0, game: { f: fences.map((f, i) => (f.alive ? -1 : i)).filter((i) => i >= 0), d: game.huts, b: game.bar, tow: game.tow, T: game.T, c: sirens.map((s) => (s.cut ? 1 : 0)), pw: game.power, ph: game.phase, base: baseState(), sh: [...players.values()].filter((p) => p.sh > 0).map((p) => [p.id, Math.round(p.sh)]), out: [...players.values()].filter((p) => p.out).map((p) => [p.id, p.goneBy]), bx: guards.map((g) => g.boxed ?? -1), u: guards.map((g) => (g.bare ? 1 : 0)), dr: [...players.values()].filter((p) => p.dis).map((p) => [p.id, p.dis]) } }); }
         else { net.roster.push(r); c.ready = true; c.send({ t: 'welcome', id, roster: net.roster }); pushRoster(); sfx('chat'); }
-      } else if (id) { if (m.t === 'card') { const r = net.roster.find((q) => q.id === id); if (r && net.phase === 'lobby') { Object.assign(r, cleanCard(m)); pushRoster(); } } else if (m.t === 'sug') { const r = net.roster.find((q) => q.id === id); if (r && net.phase === 'lobby') { r.sug = cleanSug(m.s); pushRoster(); } } else if (game.on) { try { hostHandle(id, m); } catch { /* ignore a malformed message */ } } }
+      } else if (id) { if (m.t === 'card') { const r = net.roster.find((q) => q.id === id); if (r && net.phase === 'lobby') { Object.assign(r, cleanCard(m)); pushRoster(); } } else if (m.t === 'sug') { const r = net.roster.find((q) => q.id === id); if (r && net.phase === 'lobby') { r.sug = cleanSug(m.s); pushRoster(); } } else if (game.on && !rangeOn) { try { hostHandle(id, m); } catch { /* ignore a malformed message */ } } }
     });
     const gone = () => { if (!id || net.conns.get(id) !== c) return; net.conns.delete(id); net.roster = net.roster.filter((r) => r.id !== id); voice.drop(id); if (game.on) cast({ t: 'part', i: id }); if (net.phase !== 'game') pushRoster(); id = null; }; c.gone = gone; c.on('close', gone); c.on('error', gone);
   });
@@ -161,7 +162,7 @@ setInterval(() => {
   else if (net.role === 'client' && net.phase !== 'menu') { netSend({ t: 'hb' }); if (now - net.seen > 10000) quitToMenu('Lost the connection to the host.'); }
 }, 2000);
 let netT = 0;
-function netStep(dt) {
+function netStep(dt) { if (rangeOn) return;
   if (net.role === 'solo' || !game.on || !me) return; netT -= dt; if (netT > 0) return; const slow = ownServer && !(isHost() ? [...net.conns.values()].every((c) => c.direct) : net.host?.direct); snapLag = slow ? 0.15 : 0.115; netT = game.phase === 'end' ? 0.5 : slow ? 0.1 : isHost() || ownServer ? 0.075 : 0.06;
   if (isHost()) netCast(snapshot()); else netSend({ t: 'me', p: [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r2(me.yaw), r2(me.pitch)], f: (me.crouch ? 1 : 0) | (me.sprint ? 2 : 0) | (me.air ? 4 : 0) | (me.ads ? 8 : 0) | (me.rag ? 16 : 0) | (me.climb ? 64 : 0) | (me.slide ? 256 : 0) | (me.dive ? 512 : 0) | (me.shUp ? 1024 : 0) | (me.radio ? 2048 : 0), v: r2(voice.level), w: WPS.indexOf(me.wp), a: Math.max(0, PACT.indexOf(me.act || (L.mant ? 'vault' : ''))), r: r2(me.rel || 0) });
 }

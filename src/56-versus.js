@@ -7,7 +7,7 @@ const MODES = {
   bullet: { n: 'Last bullet', d: 'One bullet each. A knockout earns another. Three lives', lim: 0, time: 420, out: 1, lives: 3 },
 };
 const TWISTS = { none: { n: 'None', d: 'Just the basics' }, big: { n: 'Big heads', d: 'Easier to hit, harder to respect' }, moon: { n: 'Low gravity', d: 'Jumps go on forever' }, boom: { n: 'Endless dynamite', d: 'It never runs out. Sorry' } };
-const LADDER = ['colt', 'carbine', 'thompson', 'garand', 'trench', 'm16', 'thumper', 'mp5', 'm60', 'dmr', 'pan', 'salami'];
+const LADDER = ['colt', 'carbine', 'thompson', 'double', 'ak', 'wheel', 'thumper', 'p90', 'm60', 'scar', 'arctic', 'mini', 'bow', 'katana', 'salami'];
 const TEAMS = [['Team Pan', '#ffb81c'], ['Team Salami', '#ff5a8a']], RIVALS = ['Doug', 'Big Steve', 'Peaches', 'Gravy', 'Aunt Carol', 'Pickle', 'Lil Dave'];
 const VD = [{ react: 0.85, err: 0.2, turn: 4.4, head: 0.04, mv: 0.84, fire: 0.45, slide: 0.08 }, { react: 0.55, err: 0.125, turn: 6.4, head: 0.1, mv: 0.94, fire: 0.65, slide: 0.24 }, { react: 0.33, err: 0.068, turn: 9.5, head: 0.2, mv: 1, fire: 0.92, slide: 0.42 }, { react: 0.2, err: 0.038, turn: 14, head: 0.32, mv: 1.05, fire: 1.1, slide: 0.6 }];
 // how long a match runs: the clock, the score to reach, the lives and the gun ladder all stretch together
@@ -31,9 +31,9 @@ function startVersus(m) {
   const v = cleanVs(m.v); clearMission(v.map); game.vs = { ...v, pre: 3.4, left: vsRules(v).time, ts: [0, 0], over: 0, round: 0, queue: [], snack: 0, snackT: 6 }; Object.assign(game, { phase: 'play', T: 0, alert: 1, diff: clamp(m.d | 0, 0, 3) }); skyU.red.value = 0;
   m.r.forEach((r, i) => { const p = addPlayer(r); p.team = MODES[v.mode].teams ? i % 2 : -1; if (MODES[v.mode].teams) { p.color = TEAMS[p.team][1]; p.char.dispose(); p.char = null; vsBody(p); } if (v.twist === 'big') p.char.headK = 1.65; Object.assign(p, { sc: 0, kn: 0, d: 0, lv: 0, lives: vsRules(v).lives || 0, out: false, prot: 0, streak: 0, br: null, spec: null }); });
   localReset(); hudReset(); if (isHost()) { if (v.mode === 'duel') { const l = [...players.values()]; game.vs.queue = l.slice(2).map((p) => p.id); l.forEach((p, i) => (p.out = i > 1)); vsDuelGun(); } for (const p of players.values()) vsSpawn(p, true); }
-  vsArm(me); vsHudReset(); snackShow(false);
+  if (v.mode === 'range') game.vs.pre = 0; vsArm(me); vsHudReset(); snackShow(false);
 }
-function vsBody(p) { const c = new Char({ outfit: 'p' + p.slot, color: p.color, skin: SKINS[p.slot], face: p.slot, weapon: p.load.pri }); c.thud = (q, v) => { if (v > 0.12) sfx('thud', q); }; if (game.vs?.twist === 'big') c.headK = 1.65; p.char = c; }
+function vsBody(p) { const c = new Char({ look: p.look, outfit: 'p' + p.slot, color: p.color, skin: SKINS[p.slot], face: p.slot, weapon: p.load.pri }); c.thud = (q, v) => { if (v > 0.12) sfx('thud', q); }; if (game.vs?.twist === 'big') c.headK = 1.65; p.char = c; }
 const vsDuelGun = () => { const l = ['garand', 'carbine', 'thompson', 'grease', 'trench', 'springfield', 'bar', 'colt']; game.vs.gun = pick(l.filter((w) => w !== game.vs.gun)); };
 // what someone holds right now, decided by the mode
 function vsKit(p) { const v = game.vs, w = v.mode === 'gun' ? ladderFor(v.len)[Math.min(p.lv, ladderFor(v.len).length - 1)] : v.mode === 'duel' ? v.gun : v.mode === 'bullet' ? 'colt' : null; return w; }
@@ -42,7 +42,7 @@ function vsSetGun(p, w) {
   if (p.bot) { const W = statOf(p); p.br && (p.br.am = W.mag || 0); }
 }
 function vsArm(p, refill = true) {   // your own hands
-  if (p !== me) return; const v = game.vs, W = statOf(me); if (refill) for (const s of ['pri', 'sec']) { const G = gunStats(me.load[s]); L.am[s] = v.mode === 'bullet' ? [s === 'sec' ? 1 : 0, 0] : [G.mag, G.res]; } L.lk = LETHAL[me.load.leth] ? me.load.leth : 'dynamite'; L.tk = TACT[me.load.tact] ? me.load.tact : 'can'; L.bag = {}; L.plates = 0; L.leth = v.twist === 'boom' ? 99 : ['gun', 'duel', 'bullet'].includes(v.mode) ? 0 : 1; L.tact = ['gun', 'bullet'].includes(v.mode) ? 0 : 1; L.reT = 0; L.cyc = 0; L.draw = 0.3; inp.fire = false; vmRefresh(); return W;
+  if (p !== me) return; const v = game.vs, W = statOf(me); if (refill) for (const s of ['pri', 'sec']) { const G = gunStats(me.load[s]); L.am[s] = v.mode === 'bullet' ? [s === 'sec' ? 1 : 0, 0] : [G.mag, G.res]; } L.lk = LETHAL[me.load.leth] ? me.load.leth : 'dynamite'; L.tk = TACT[me.load.tact] ? me.load.tact : 'can'; L.bag = {}; L.pops = WEAPONS[me.load.mel].pop || 0; L.plates = 0; L.leth = v.twist === 'boom' ? 99 : ['gun', 'duel', 'bullet'].includes(v.mode) ? 0 : 1; L.tact = ['gun', 'bullet'].includes(v.mode) ? 0 : 1; L.reT = 0; L.cyc = 0; L.draw = 0.3; inp.fire = false; vmRefresh(); return W;
 }
 // ---- spawning: far from trouble, out of sight
 // plus open ground all over the map, so you never come back in the same few places
@@ -119,7 +119,7 @@ let snackM = null; const SNACK = { market: [0, 0, 4.1], noodle: [0, 0, -4.6], go
 function snackShow(on) { if (!snackM) { const b = new Build(9); b.t(TX.cloth).box(0, 0, 0, 0.62, 0.1, 0.62, '#ffe0a0').box(0, 0.34, 0, 0.62, 0.12, 0.62, '#f5c46a').t(TX.leaf).box(0, 0.09, 0, 0.7, 0.06, 0.7, '#6fe04a').t(TX.flat).box(0, 0.16, 0, 0.6, 0.08, 0.6, '#ff5a4a').box(0, 0.23, 0, 0.68, 0.05, 0.68, '#ffd52e').cyl(0, 0.5, 0, 0.02, 0.02, 0.3, '#fff').ball(0, 0.64, 0, 0.07, '#7be03a'); snackM = b.mesh(MAT.prop); const g = glow('#ffe05a', 2.4, 0.7); g.position.y = 0.2; snackM.add(g); scene.add(snackM); } snackM.visible = on; if (game.vs) game.vs.snack = on ? 1 : 0; if (on && game.vs) { const s = SNACK[game.vs.map]; snackM.position.set(s[0], 0.8, s[2]); if (game.T > 1) toast('A sandwich has appeared'); } }
 
 // ---- host, every step
-function vsStep(dt) {
+function vsStep(dt) { if (rangeOn) { rangeStep(dt); return; }
   const v = game.vs, M = vsM(), all = [...players.values()]; if (v.over > 0) { v.over -= dt; if (v.over <= 0) { v.over = 0.001; if (!v.done) { v.done = true; vsEnd(); } } return; }
   if (v.pre > 0) { v.pre -= dt; return; } v.left -= dt; if (v.left <= 0) { vsFinal(null); return; } const lead = M.teams ? Math.max(...v.ts) / M.lim : M.lim ? Math.max(...all.map((p) => p.sc)) / M.lim : 1 - all.filter((p) => !p.out).length / all.length; game.alert = lead > 0.74 || v.left < 45 ? 2 : 1;
   for (const p of all) {
@@ -132,11 +132,11 @@ function vsStep(dt) {
 }
 function vsTrip(p, e, d) { if (!isFoe(p, e) || e.out) return; p.stats.trip = (p.stats.trip || 0) + 1; vsHurt(e, game.vs.mode === 'bullet' ? 0 : 35, p, 'bonk', p.pos, d.clone()); if (!e.down) { cast({ t: 'knock', k: 'p', i: e.id, v: arr(d.clone().multiplyScalar(3.4).setY(2.6)), n: 'bonk' }); award(p, 'SHIN KICK', 25); } }
 function vsBonk(p, e, d, bay) { if (!e || !isFoe(p, e) || e.down || e.out || game.vs.over) return; const mel = p.wp === 'mel', w = p.load.mel; vsHurt(e, game.vs.mode === 'bullet' ? 999 : mel ? (w === 'pan' ? 260 : 220) : bay ? 160 : 85, p, 'bonk', p.pos, d.clone()); if (!e.down) { cast({ t: 'fx', n: 'bonk', p: arr(e.pos) }); if (e.bot) e.vel.addScaledVector(d, 5); } }
-function vsBoom(p, src, big) { const c = p.clone().setY(Math.max(0, p.y - 0.4)), R = 6.2 * big; for (const q of players.values()) { if (q.down || q.out) continue; const l = q.pos.distanceTo(p); if (l > R || (src && q !== src && !isFoe(src, q))) continue; const at = _sb.set(q.pos.x, q.pos.y + 0.9, q.pos.z), clear = shotClear(p.clone().setY(p.y + 0.3), at.clone()), dm = lerp(260, 40, l / R) * (clear ? 1 : 0.35); vsHurt(q, dm, src || null, 'boom', p, V().subVectors(q.pos, p)); if (!q.down && dm > 62) cast({ t: 'knock', k: 'p', i: q.id, v: arr(blastV(c, q.pos, 11)) }); } }
+function vsBoom(p, src, big) { const c = p.clone().setY(Math.max(0, p.y - 0.4)), R = 6.2 * big; if (rangeOn) rangeBoom(p, R); for (const q of players.values()) { if (q.down || q.out) continue; const l = q.pos.distanceTo(p); if (l > R || (src && q !== src && !isFoe(src, q))) continue; const at = _sb.set(q.pos.x, q.pos.y + 0.9, q.pos.z), clear = shotClear(p.clone().setY(p.y + 0.3), at.clone()), dm = lerp(260, 40, l / R) * (clear ? 1 : 0.35); vsHurt(q, dm, src || null, 'boom', p, V().subVectors(q.pos, p)); if (!q.down && dm > 62) cast({ t: 'knock', k: 'p', i: q.id, v: arr(blastV(c, q.pos, 11)) }); } }
 
 // ===== Rivals: computer players that see, hear, miss and slide like people =====
 const _ra = V(), _rb = V();
-function rival(p, dt) {
+function rival(p, dt) { if (dazeStep(p, dt)) { stand(p, dt); return; }
   const d = VD[game.diff], b = p.br ||= { tg: null, see: 0, err: [0, 0], ew: [0, 0], goal: null, gT: 0, st: 1, stT: 0, fT: 0.4, am: statOf(p).mag || 0, re: 0, sT: Math.random() * 0.1, sl: 0, slD: [0, 0], slC: rand(1, 4), jT: rand(1, 4), last: null, bC: rand(5, 14), hold: 0, mC: 0 }, W = statOf(p), mel = p.wp === 'mel', eye = _ra.set(p.pos.x, p.pos.y + (p.slide ? 0.6 : 1.34), p.pos.z).clone(); b.fT -= dt; b.slC -= dt; b.jT -= dt; b.bC -= dt; b.mC -= dt; b.sT -= dt; if (b.alarm && (b.alarm.t -= dt) < 0) b.alarm = null;
   if (b.sT <= 0) {   // look around ten times a second
     b.sT = 0.1; let best = null, bs = 1e9; for (const q of players.values()) { if (!isFoe(p, q) || q.down || q.out || q.prot > 0.3) continue; const l = q.pos.distanceTo(p.pos), a = Math.abs(angDiff(p.yaw, yawTo(p.pos, q.pos))), loud = q.lastShot < 0.8 && l < 26 || q.speed > 5.5 && l < 9; if (a > 1.05 && !loud && l > 3 && b.tg !== q) continue; if (!canSee(eye, _rb.set(q.pos.x, q.pos.y + (q.slide || q.crouch ? 0.7 : 1.15), q.pos.z))) { if (loud) b.last = { x: q.pos.x, z: q.pos.z, t: 3 }; continue; } if (inGrassLeaf(p, q) && l > 7) continue; const s = l - (b.tg === q ? 5 : 0) + a * 3; if (s < bs) { bs = s; best = q; } }
