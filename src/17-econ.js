@@ -20,11 +20,18 @@ const itemPrice = (id) => (ITEMS[id]?.$ ? market(id, ITEMS[id].$ * [22, 30, 45, 
 const payEra = () => ERA_PAY[eraKey(eraOfOp(opDef(game.opId) || opNow()))] || 1, gain = (n) => { n = Math.round(n / 10) * 10; prof.cash += n; prof.made = (prof.made || 0) + n; return n; };
 const TIRED = [1, 0.85, 0.7, 0.55, 0.45, 0.4], tired = (id) => TIRED[Math.min(5, Math.floor(prof.farm?.[id] || 0))];
 function worked(id) { const F = (prof.farm ||= {}); for (const k in F) if (k !== id) { F[k] -= 0.5; if (F[k] <= 0) delete F[k]; } F[id] = Math.min(6, (F[id] || 0) + 1); }
-const BASE_PAY = { raid: 16000, con: 20000, esc: 15000, boss: 30000, war: 24000, heist: 90000 }, DIFF_PAY = [0.6, 1, 1.5, 2.2];
+const BASE_PAY = { raid: 16000, con: 20000, esc: 15000, boss: 30000, war: 24000, wave: 18000, heist: 90000 }, DIFF_PAY = [0.6, 1, 1.5, 2.2];
 // money for the whole job: what it is, when it is set, how hard, how clean, and how often you have just done it
 function jobPay(kind, id, win, stars, won) {
   const e = ERA_PAY[eraKey(eraOfOp(opDef(id)))] || 1, t = tired(id), full = BASE_PAY[kind] * e * DIFF_PAY[game.diff] * (0.65 + stars * 0.09) * (1 + (prof.pres | 0) * 0.05), n = gain(win ? full * t : full * (kind === 'war' ? 0.3 : 0.1)); if (win) { worked(id); if (won) won.push([kind === 'con' ? 'Contract pay' : kind === 'boss' ? 'Scrap value' : 'Job pay', money(n) + (t < 1 ? `. Same job again pays ${Math.round(t * 100)}%` : ''), 0]); } return n;
 }
+// what a job can pay, from scraping through to doing it perfectly with every bag
+function payRange(o, diff = prof.diff, mates = 1) {
+  if (!o || o.vs) return null; if (o.qm) { const n = 60000 * ERA_PAY[2011] * DIFF_PAY[diff] * (prof.fin?.[o.id] ? 0.15 : 1); return [n, n * 1.4]; } const e = ERA_PAY[eraKey(eraOfOp(o))] || 1, t = tired(o.id) * crewShare(mates), D2 = DIFF_PAY[diff]; if (o.setup) { const n = 2500 * e * D2; return [n, n + 1400 * e * D2]; }
+  if (o.heist) { const B = boardOf(o.heist), cut = 1 - crewCut(B.crew) / 100, b = bagWorth(o.heist, diff), base = 40000 * e * D2; return [(base + b * 2) * t * cut, (base + b * HEISTS[o.heist].bags * (B.ap === 'quiet' ? 1.15 : 1)) * t * cut + 9000 * e * D2 * 2.2 * t]; }
+  const k = o.boss ? 'boss' : o.war ? 'war' : o.wave ? 'wave' : 'raid', full = BASE_PAY[k] * e * D2 * tired(o.id) * (1 + (prof.pres | 0) * 0.05); if (k !== 'raid') return [full * 0.74, full * 1.1]; const S = SCORES[o.id], bags = S ? SCK[S[0]].n * lootWorth(o.id, diff) * t : 0; return [full * 0.74, full * 1.1 + bags + 5200 * e * D2 * t];
+}
+const payText = (o, diff, mates) => { const r = payRange(o, diff, mates); return r ? `${money(nice(r[0]))} to ${money(nice(r[1]))}` : ''; };
 const earn = (xp) => gain(xp * 1.6 * (game.vs ? 1.5 : payEra()) * (1 + (prof.pres | 0) * 0.1));
 // the move to new prices, once. What you carry stays yours
 function econStart() { if (prof.econ) return; prof.econ = 1; prof.cash = Math.round((prof.cash || 0) * 12) + 8000; for (const l of prof.loads) for (const s of ['pri', 'sec']) if (!gunFree(l[s].w) && open(WEAPONS[l[s].w])) prof.own['gun|' + l[s].w] = 1; saveProf(); }

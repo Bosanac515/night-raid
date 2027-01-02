@@ -70,7 +70,7 @@ function directorStep(dt) {
 }
 
 function guardStep(g, dt) {
-  if (g.ko) { g.koT += dt; return; } if (g.state === 'held') { heldStep(g, dt); return; } if (dazeStep(g, dt)) { stand(g, dt); return; } g.seenT += dt; g.stateT += dt; g.mood = Math.max(0, g.mood - dt);
+  if (g.ko) { g.koT += dt; return; } if (g.type === 'civ') return civStep(g, dt); if (g.type[0] === 'z') return zedStep(g, dt); if (g.state === 'held') { heldStep(g, dt); return; } if (dazeStep(g, dt)) { stand(g, dt); return; } g.seenT += dt; g.stateT += dt; g.mood = Math.max(0, g.mood - dt);
   if ((g.senseT -= dt) <= 0 && g.state !== 'nap') {
     const st = 0.12; g.senseT = st; let best = null, bv = 0; for (const p of players.values()) if (!p.down && !p.aboard) { const v = sight(g, p) * (busy(g) && p.id === g.target ? 1.25 : 1); if (v > bv) { bv = v; best = p; } }
     if (best) {
@@ -127,6 +127,7 @@ function fightStep(g, dt) {
   if (tower) { if (!vis) g.yaw = dampAng(g.yaw, yawTo(g.pos, g.lastSeen), 5, dt); g.crouch = false; shoot(g, p, d, vis, dt); return; }
   if (vis && d < 1.8 && !heavy) { stand(g, dt); if ((g.sideT -= dt) < 0) { g.sideT = 1.5; g.char.swing = 1; const v = V().subVectors(p.pos, g.pos).setY(0).normalize(); cast({ t: 'plate', k: 'p', i: p.id, b: 0, z: 0, f: arr(v.clone().multiplyScalar(2)) }); hurtPlayer(p, 22 * D().dmg, g.pos); } return; }
   if (heavy) { if (vis && d < 2.3 && (g.sideT -= dt) < 0) { g.sideT = 2.2; g.char.swing = 1; const v = V().subVectors(p.pos, g.pos).setY(0).normalize(); cast({ t: 'knock', k: 'p', i: p.id, v: arr(v.multiplyScalar(8).setY(5)), n: 'clang' }); hurtPlayer(p, 38 * D().dmg, g.pos); return; } if (d > (g.rageT > 0 ? 1.6 : 7) || !vis) walkTo(g, vis ? p.pos.x : g.lastSeen.x, vis ? p.pos.z : g.lastSeen.z, g.rageT > 0 ? 4.4 : 1.9, dt); else stand(g, dt); if (vis) g.yaw = dampAng(g.yaw, yawTo(g.pos, p.pos), 11, dt); shoot(g, p, d, vis, dt); return; }
+  if (wave && p && ((!vis && d > 8) || (g.stateT > 28 && d > 10 && g.stateT % 3 < 1.8))) { g.crouch = false; g.cov = null; walkTo(g, p.pos.x, p.pos.z, 3.5, dt); return; }
   // cover shooting: run to cover, pop up, fire, duck, move
   g.covT -= dt; if (!g.cov || g.covT <= 0) { const from = g.job2 === 'flank' ? { x: g.pos.x + Math.cos(g.yaw) * 7 * g.side, z: g.pos.z - Math.sin(g.yaw) * 7 * g.side } : g.pos, t = findCover(from, vis ? p.pos : g.lastSeen, guards.filter((o) => o !== g && busy(o)).map((o) => o.cov), { near: 14, push: g.job2 === 'push' ? 1 : g.job2 === 'flank' ? 0.6 : 0.2 }); g.covT = t ? rand(6, 11) : 3; g.cov = t; g.atCov = false; if (t && Math.random() < 0.25) line(g, 'flank'); }
   if (g.cov && !g.atCov) { g.crouch = false; const arrived = walkTo(g, g.cov.x, g.cov.z, 4.6, dt) || d2(g.pos, g.cov) < 0.5; if (arrived) { g.atCov = true; g.peekT = 0; } if (vis && d < 16) { g.yaw = dampAng(g.yaw, yawTo(g.pos, p.pos), 16, dt); shoot(g, p, d, vis, dt, 0.5); } return; }

@@ -44,6 +44,9 @@ const OUTFITS = {   // shirt colour comes from the player for the squad
   p0: { w: 1, kit: 'scarf', hat: 'steel', pants: '#3a5fc2' }, p1: { w: 0.86, kit: 'radio', hat: 'leafy', pants: '#3f8f4a' }, p2: { w: 1.26, kit: 'cook', hat: 'chef', pants: '#4a5fa8' }, p3: { w: 0.92, kit: 'medic', hat: 'flyer', pants: '#e8e2f8' }, p4: { w: 0.98, kit: 'scarf', hat: 'prop', pants: '#5a3f9a' }, p5: { w: 0.88, kit: 'radio', hat: 'duck', pants: '#2f7f8f' }, p6: { w: 1.2, kit: 'medic', hat: 'cone', pants: '#7a4a2a' }, p7: { w: 1.06, kit: 'cook', hat: 'lid', pants: '#33406b' },
   grunt: { w: 1, col: '#f08a2c', kit: 'belt', hat: 'field', pants: '#a8542a' }, vet: { w: 1.1, col: '#c94f35', kit: 'vet', hat: 'pot', pants: '#6b3340' }, officer: { w: 0.98, col: '#8a2fa8', kit: 'coat', hat: 'peak', pants: '#4a1f66' }, heavy: { w: 1.36, col: '#7d8fc0', kit: 'iron', hat: 'bucket', pants: '#4a4f57' }, sniper: { w: 0.94, col: '#8fb52c', kit: 'net', hat: 'straw', pants: '#5b6334' },
   vip: { w: 1.02, kit: 'coat', hat: 'peak', pants: '#33406b', col: '#2fb4f5' },
+  civ0: { w: 0.94, kit: 'cook', hat: 'none', pants: '#4a5f8a', col: '#8fc4d8', bare: 1 }, civ1: { w: 0.9, kit: 'coat', hat: 'none', pants: '#5a4a6a', col: '#d8a0b8', bare: 1 }, civ2: { w: 1.1, kit: '', hat: 'none', pants: '#6a5a48', col: '#e8d8a8', bare: 1 }, civ3: { w: 0.96, kit: '', hat: 'capb', hc: '#3aa86a', pants: '#3f5a4a', col: '#6ab88a', bare: 1 },
+  pym: { w: 0.98, kit: 'coat', hat: 'capb', hc: '#6a5a48', pants: '#4a4438', col: '#8a7458' },
+  zed: { w: 0.92, kit: 'rags', hat: 'none', pants: '#5a5a6a', col: '#8a9a6a', bare: 1 }, zrun: { w: 0.84, kit: 'undies', hat: 'none', pants: '#6a4a5a', bare: 1 }, zbig: { w: 1.42, kit: 'cook', hat: 'none', pants: '#3f4a4a', col: '#7a5a6a', bare: 1 },
   pow: { w: 0.8, kit: 'rags', hat: 'none', pants: '#a08f6a', bare: 1 }, undies: { w: 1, kit: 'undies', hat: 'none', bare: 1 },
 };
 function bodyGeo(o, col, skin) {
@@ -198,6 +201,9 @@ class Char {
       case 'brace': gm = 'relax'; drop += 0.05 + Math.sin(t * 7) * 0.012; R = [0.3, 1.34, -0.05]; hx = Math.sin(t * 5) * 0.02; break;
       case 'lookup': gm = 'relax'; pit = 0.75; L = [-0.12, 1.42, -0.26]; hz = 0.06; break;
       case 'vent': gm = 'away'; { const q = Math.sin(t * 26) * 0.03; L = [-0.55, 1.2 + q, -0.1]; R = [0.55, 1.2 - q, -0.1]; hy = -0.04; } break;
+      case 'hands': { const q = Math.sin(t * 13) * 0.014; gm = 'away'; L = [-0.3, 1.5 + q, -0.06]; R = [0.3, 1.5 - q, -0.06]; hx = Math.sin(t * 17) * 0.008; break; }
+      case 'cower': kn = 1; gm = 'away'; drop += 0.16; fl -= 0.16; L = [-0.1, 0.98, -0.2]; R = [0.1, 0.98, -0.2]; hx = Math.sin(t * 19) * 0.012; break;
+      case 'zarm': { const q = Math.sin(t * 2.3) * 0.07; gm = 'away'; fl -= 0.14; hz = Math.sin(t * 1.3) * 0.14; hx = Math.sin(t * 2.1) * 0.05; L = [-0.17, 1.1 + q, -0.52]; R = [0.2, 1 - q, -0.5]; break; }
       case 'salute': gm = 'relax'; R = [0.2, lerp(0.7, 1.4, smooth(Math.min(1, t % 60))), -0.24]; hy = 0.02; break;
       case 'radio': gm = 'relax'; L = [-0.08, 1.24, -0.22]; hy -= 0.02; break;
       case 'point': gm = 'away'; R = [0.16, 1.02 + Math.sin(t * 6) * 0.02, -0.52]; turn = -0.2; break;
@@ -249,13 +255,14 @@ class Char {
     if (act === 'kick') { const q = Math.sin(t * 6), i = q > 0 ? LF : RF, k2 = Math.abs(q); P[i].y += k2 * 0.62; P[i].z -= k2 * 0.5; } if (act === 'moon') { const q = Math.sin(t * 4); P[LF].z += q * 0.16; P[RF].z -= q * 0.16; this.fp[0] = q > 0 ? -0.7 : 0; this.fp[1] = q > 0 ? 0 : -0.7; }
     if (s.sh === 2 && !act) { L = [-0.12, 0.86 - drop, -0.44]; }
     for (const i of [SL, SR]) { P[i].x += this.flin.x * cy - this.flin.z * sy; P[i].z += this.flin.x * sy + this.flin.z * cy; }
+    const ln = act && act !== 'smoke' ? 0 : s.ln || 0; if (Math.abs(ln) > 0.01 && !sit) { P[PV].x += ln * 0.07; for (const i of [SL, SR, H]) { const y = P[i].y - 0.45, x = P[i].x, a = -ln * 0.32, ca = Math.cos(a), sa = Math.sin(a); P[i].x = x * ca - y * sa + ln * 0.08; P[i].y = 0.45 + x * sa + y * ca; } }
     // weapon and hands
     const mid = _d.addVectors(P[SL], P[SR]).multiplyScalar(0.5), W = this.gm; let gx = 0.12, gy = -0.12, gz = -0.24, gr = [pit - 0.2, 0.12, 0];
     if (W && !this.mel) {
       if (this.pis) { [gx, gy, gz] = gm === 'aim' ? [0.05, 0.09, -0.42] : gm === 'sprint' ? [0.26, -0.2, -0.14] : gm === 'relax' ? [0.18, -0.34, -0.16] : [0.08, -0.06, -0.36]; gr = gm === 'aim' ? [pit, 0, 0] : gm === 'relax' ? [-1.1, 0.2, 0] : [pit - (gm === 'sprint' ? -0.7 : 0.35), 0.1, 0]; }
       else if (gm === 'aim') { [gx, gy, gz] = [0.13, 0.08, -0.2]; gr = [pit, 0, 0]; } else if (gm === 'relax') { [gx, gy, gz] = [0.1, -0.24, -0.22]; gr = [-0.5, 0.85, 0.15]; } else if (gm === 'shoulder') { [gx, gy, gz] = [0.2, -0.22, -0.16]; gr = [1.28, 0, -0.12]; }
       else if (gm === 'sprint') { [gx, gy, gz] = [0.06 + Math.sin(this.ph) * 0.04, -0.1 + Math.abs(Math.cos(this.ph)) * 0.03, -0.26]; gr = [0.35, 0.95 + Math.sin(this.ph) * 0.1, -0.25]; } else if (gm === 'poke') { const q = Math.max(0, Math.sin(t * 6)); [gx, gy, gz] = [0.12, -0.1, -0.2 - q * 0.24]; gr = [-0.5, 0.05, 0]; }
-      const away = gm === 'away'; if (away !== this.gaway) { this.gaway = away; } if (s.rel > 0) { gr[0] += Math.sin(s.rel * Math.PI) * 0.35; gr[2] += Math.sin(s.rel * Math.PI) * 0.4; gz += 0.06; }
+      gr[2] -= ln * 0.32; const away = gm === 'away'; if (away !== this.gaway) { this.gaway = away; } if (s.rel > 0) { gr[0] += Math.sin(s.rel * Math.PI) * 0.35; gr[2] += Math.sin(s.rel * Math.PI) * 0.4; gz += 0.06; }
       if (away) { gx = 0.05; gy = -0.08; gz = 0.24; gr = [1.1, Math.PI / 2 + 0.2, 0]; } if (this.swing > 0) { const q = Math.sin((1 - this.swing) * Math.PI); gz -= q * 0.3; gr[2] += q * 0.8; gr[1] += q * 0.5; }
       this.gp.lerp(_a.set(mid.x + gx, mid.y + gy, mid.z + gz), 1 - Math.exp(-(away ? 9 : 16) * dt)); this.gq.slerp(eul(gr[0], gr[1], gr[2]), 1 - Math.exp(-14 * dt));
       const gs = this.pis ? 1.35 : 1.12; if (!R) { _a.set(...W.rh).multiplyScalar(gs).applyQuaternion(this.gq).add(this.gp); R = [_a.x, _a.y, _a.z]; this.hr.set(...R); } if (!L && gm !== 'shoulder') { _a.set(...W.lh).multiplyScalar(gs).applyQuaternion(this.gq).add(this.gp); if (s.rel > 0) { const q = s.rel; _a.lerp(_b.set(mid.x - 0.2, mid.y - 0.5, mid.z - 0.1), smooth(Math.sin(clamp((q - 0.12) / 0.45) * Math.PI) * 1.4)); } L = [_a.x, _a.y, _a.z]; if (s.rel <= 0 || !s.rel) this.hl.lerp(_a, 1 - Math.exp(-30 * dt)); }

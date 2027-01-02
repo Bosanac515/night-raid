@@ -3,13 +3,13 @@ const RIDE_Y = 13, RIDE_T = 13, SKY_Y = 112, GREEN_T = 3.6, LAST_T = 8.4;
 // seats, in the vehicle's own space: x, y, z and which way you face (0 looks over the nose)
 const SEATS = {
   heli: [[-0.86, 1.2, -0.25, Math.PI / 2], [0.86, 1.2, -0.25, -Math.PI / 2], [-0.86, 1.2, 0.95, Math.PI / 2], [0.86, 1.2, 0.95, -Math.PI / 2], [-0.6, 1.2, 2.55, 0], [0.6, 1.2, 2.55, 0]],
-  boat: [[-0.8, 0.66, -0.9, -Math.PI / 2], [0.8, 0.66, -0.3, Math.PI / 2], [-0.8, 0.66, 0.9, -Math.PI / 2], [0.8, 0.66, 1.5, Math.PI / 2]],
-  truck: [[-0.72, 1.22, -0.6, -Math.PI / 2], [0.72, 1.22, -0.2, Math.PI / 2], [-0.72, 1.22, 0.9, -Math.PI / 2], [0.72, 1.22, 1.3, Math.PI / 2]],
-  sky: [[1, 0.24, 0.6, Math.PI / 2], [-1, 0.24, -0.4, -Math.PI / 2], [1, 0.24, -1.2, Math.PI / 2], [-1, 0.24, -2.2, -Math.PI / 2]],
-  skiff: [[-0.5, 1.02, 1.4, 0], [0.5, 1.02, 1.4, 0], [-0.5, 1.02, -0.2, 0], [0.5, 1.02, -0.2, 0]],
+  boat: [[-0.8, 0.66, -0.9, -Math.PI / 2], [0.8, 0.66, -0.3, Math.PI / 2], [-0.8, 0.66, 0.9, -Math.PI / 2], [0.8, 0.66, 1.5, Math.PI / 2], [-0.1, 0.66, 2.1, 0], [0.1, 0.66, -1.5, 0]],
+  truck: [[-0.72, 1.22, -0.6, -Math.PI / 2], [0.72, 1.22, -0.2, Math.PI / 2], [-0.72, 1.22, 0.9, -Math.PI / 2], [0.72, 1.22, 1.3, Math.PI / 2], [-0.72, 1.22, 2.2, -Math.PI / 2], [0.72, 1.22, 2.5, Math.PI / 2]],
+  sky: [[1, 0.24, 0.6, Math.PI / 2], [-1, 0.24, -0.4, -Math.PI / 2], [1, 0.24, -1.2, Math.PI / 2], [-1, 0.24, -2.2, -Math.PI / 2], [1, 0.24, -2.9, Math.PI / 2], [-1, 0.24, 1.3, -Math.PI / 2]],
+  skiff: [[-0.5, 1.02, 1.4, 0], [0.5, 1.02, 1.4, 0], [-0.5, 1.02, -0.2, 0], [0.5, 1.02, -0.2, 0], [-0.5, 1.02, 0.6, 0], [0.5, 1.02, 0.6, 0]],
 lift: [[-1.3, 1.2, -0.55, -Math.PI / 2], [-1.7, 1.2, 0.55, Math.PI / 2], [-2.6, 1.2, -0.55, -Math.PI / 2], [-3, 1.2, 0.55, Math.PI / 2]],   // this one is modelled sideways
 };
-const SKY_STAND = [[-0.72, 0, 2.1, Math.PI / 2], [0.72, 0, 3.5, Math.PI / 2], [0.85, 0, 1.3, Math.PI / 2], [0.2, 0, 0, Math.PI / 2]], SKY_DOOR = [-2.3, 0, 2.1];
+const SKY_STAND = [[-0.72, 0, 2.1, Math.PI / 2], [0.72, 0, 3.5, Math.PI / 2], [0.85, 0, 1.3, Math.PI / 2], [0.2, 0, 0, Math.PI / 2], [-0.6, 0, 0.5, Math.PI / 2], [0.8, 0, -1.2, Math.PI / 2]], SKY_DOOR = [-2.3, 0, 2.1];
 
 function heliBody(b, gl, g, rot) {
   const A = '#5f7d50', C = '#6c8c5c', D = '#42593a', I = '#93a583', S = '#30383c', Y = '#ffd35c';
@@ -57,7 +57,7 @@ function rideVeh() {   // the group everyone is sitting in, and its seat list
   if (game.phase !== 'play') return null; if (game.intro === 'drop') return [skyModel(), 'sky']; if (game.intro === 'boat') return [boat, 'skiff']; if (game.intro === 'lift') return [truckIn, 'lift']; if (game.intro === 'ride' && game.op?.vIn) return [game.op.vIn, game.op.def.in.veh]; return null;
 }
 const _rw = V();
-function rideSeat(p, out) { const R = rideVeh(); if (!R) return null; const [g, k] = R; let c = SEATS[k][p.slot % SEATS[k].length]; if (k === 'sky') { const q = smooth(clamp((game.T - GREEN_T + 1.5) / 1.1)), d = SKY_STAND[p.slot % 4]; if (q > 0) c = [0, 1, 2, 3].map((i) => lerp(c[i], i === 3 ? d[3] + Math.round((c[3] - d[3]) / TAU) * TAU : d[i], q)); } g.updateMatrixWorld(); out.copy(g.localToWorld(_rw.set(c[0], c[1], c[2]))); return c[3] + (k === 'lift' ? 0 : g.rotation.y); }
+function rideSeat(p, out) { const R = rideVeh(); if (!R) return null; const [g, k] = R; let c = SEATS[k][p.slot % SEATS[k].length]; if (k === 'sky') { const q = smooth(clamp((game.T - GREEN_T + 1.5) / 1.1)), d = SKY_STAND[p.slot % 6]; if (q > 0) c = [0, 1, 2, 3].map((i) => lerp(c[i], i === 3 ? d[3] + Math.round((c[3] - d[3]) / TAU) * TAU : d[i], q)); } g.updateMatrixWorld(); out.copy(g.localToWorld(_rw.set(c[0], c[1], c[2]))); return c[3] + (k === 'lift' ? 0 : g.rotation.y); }
 // vehicles move first, people after: that order is what keeps a cabin solid around you
 function vehicleStep(dt) {
   if (!game.on || !me || game.vs) return; introVehicles(dt); if (game.op) opVehicles(dt); if (game.phase === 'leave') leaveMove(dt);
@@ -109,8 +109,8 @@ function rideStep(p, s, dt, mine) {
   const hop = () => { const c = startSpot(p.slot); s.st = 7; s.h = 0; s.a = p.pos.clone(); s.b = V(c[0], 0, c[1]); if (mine) { L.jumpBuf = 0; L.spH2 = true; } };
   if (kind === 'heli') { const T = game.T; if (mine ? canRope() && (go || T > RIDE_T + 9) : T > RIDE_T + 0.3 + p.slot * 0.55) { s.st = 6; s.h = 0; s.a = p.pos.clone(); s.v.set(0, 0, 0); if (mine) { L.jumpBuf = 0; L.spH2 = true; camS.hit([2, 0, 2]); } sfx('chute', p.pos, 0.5); } }
   else if (kind === 'sky') { const l = lz(p), T = game.T; if (mine ? T > GREEN_T && (go || T > LAST_T) : T > GREEN_T + 0.2 + p.slot * 0.35 && (g.position.x > l.x - 46 || T > LAST_T)) { const d = g.localToWorld(_rw.set(...SKY_DOOR)); s.st = 4; s.h = 0; s.a = p.pos.clone().sub(g.position); s.b = d.clone().sub(g.position); if (mine) { L.jumpBuf = 0; L.spH2 = true; } } }
-  else if (kind === 'skiff') { if (game.T > 9.3 || (go && game.T > 7)) { s.st = 7; s.h = 0; s.a = p.pos.clone(); s.b = V(-77 + (p.slot % 4) * 1.2, 0.3, 29 + (p.slot % 2) * 1.8); } }
-  else if (kind === 'lift') { if (game.T > 12 || (go && game.T > 11.4)) { s.st = 7; s.h = 0; s.a = p.pos.clone(); const I = campIn('lift'); s.b = V(I.x - 3 + (p.slot % 4) * 1.3, 0, I.z + (p.slot % 2) * 1.2); } }
+  else if (kind === 'skiff') { if (game.T > 9.3 || (go && game.T > 7)) { s.st = 7; s.h = 0; s.a = p.pos.clone(); s.b = V(-77 + (p.slot % 6) * 1.2, 0.3, 29 + (p.slot % 2) * 1.8); } }
+  else if (kind === 'lift') { if (game.T > 12 || (go && game.T > 11.4)) { s.st = 7; s.h = 0; s.a = p.pos.clone(); const I = campIn('lift'); s.b = V(I.x - 3 + (p.slot % 6) * 1.3, 0, I.z + (p.slot % 2) * 1.2); } }
   else if (game.T > (mine ? 10.5 : 8 + p.slot * 0.3) || (go && game.T > 7)) hop();
 }
 const rideHint = () => { const s = me.in, k = rideVeh()?.[1]; if (s.st === 6 || s.st === 7 || s.st === 4) return ['', 'Hold on']; if (k === 'heli') return canRope() ? ['Space', 'Rope down here', 1] : ['', 'Look out of the door. Ropes soon']; if (k === 'sky') return game.T > GREEN_T ? ['Space', 'Jump!', 1] : ['', 'Look out of the window. Wait for green']; return game.T > 7 && k !== 'lift' ? ['Space', 'Hop out', 1] : ['', 'Look around']; };

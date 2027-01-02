@@ -3,7 +3,7 @@
   "name": "night-raid",
   "main": "worker/worker.js",
   "compatibility_date": "2026-10-01",
-  "routes": [{ "pattern": "raid.bosatek.com", "custom_domain": true }],
+  "routes": [{ "pattern": "offthebooks.bosatek.com", "custom_domain": true }, { "pattern": "raid.bosatek.com", "custom_domain": true }],
   "assets": { "directory": "./public" },
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "GATE", "class_name": "Gate" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Gate"] }],

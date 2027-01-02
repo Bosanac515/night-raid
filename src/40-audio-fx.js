@@ -18,6 +18,7 @@ function audioOn() {
   setInterval(() => { if (AC.state === 'running' && !game.alert) { const t = AC.currentTime, f0 = rand(3900, 4600), v = rand(0.004, 0.014); for (let i = 0; i < 4; i++) tone(master, f0, f0, 0.03, v, 'sine', t + i * 0.055); } }, 620);
 }
 function panner(p) {
+  if (p && !isFinite(p.x + p.y + p.z)) p = null;
   if (!p) return fxBus;
   const n = AC.createPanner(); n.panningModel = 'equalpower'; n.distanceModel = 'inverse'; n.refDistance = 4; n.rolloffFactor = 1.1; n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; n.connect(fxBus); setTimeout(() => n.disconnect(), 4000); return n;
 }

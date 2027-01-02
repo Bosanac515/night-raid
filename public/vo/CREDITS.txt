@@ -1,4 +1,4 @@
-Voices in this folder are computer voices, made for Night Raid. No real person's voice was copied for the game.
+Voices in this folder are computer voices, made for Off the Books. No real person's voice was copied for the game.
 
 English, Japanese and Spanish: Kokoro-82M (Apache 2.0)
 The rest: Piper voices (github.com/rhasspy/piper)

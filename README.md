@@ -1,4 +1,4 @@
-# Night Raid
+# Off the Books
 
 A co-op raid game that runs in the browser, for friends.
 
@@ -12,7 +12,7 @@ A co-op raid game that runs in the browser, for friends.
    Make them different. Without `HOST_WORD`, nobody can host.
    Leave preview builds off, and don't turn on the Worker's one-click Cloudflare Access:
    it blocks the WebSocket the game plays over.
-3. Open https://raid.bosatek.com
+3. Open https://offthebooks.bosatek.com (the old https://raid.bosatek.com still works)
 
 Never put either word in this repo. Every push to `main` updates the game.
 

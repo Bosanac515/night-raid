@@ -1,4 +1,4 @@
-// Night Raid online. The game itself is plain static files: anyone can play it alone, and that never runs this code.
+// Off the Books online. The game itself is plain static files: anyone can play it alone, and that never runs this code.
 // This code only runs for online play. Two words, both set as secrets:
 //   HOST_WORD   yours alone: lets you start a game, join one, and lift bans
 //   SQUAD_WORD  your friends': lets them join a game you started

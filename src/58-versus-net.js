@@ -1,12 +1,12 @@
 // ===== Versus: snapshots, late joiners, scoreboard and results =====
 function vsSnap() {
   const v = game.vs, b = (e) => [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw)];
-  return { t: 's', vs: 1, T: r2(game.T), al: game.alert, lf: Math.round(v.left), pr: r2(Math.max(0, v.pre)), ts: v.ts, p: [...players.values()].map((p) => [p.id, ...b(p), r2(p.pitch), (p.crouch ? 1 : 0) | (p.sprint ? 2 : 0) | (p.air ? 4 : 0) | (p.ads ? 8 : 0) | (p.rag ? 16 : 0) | (p.down ? 32 : 0) | (p.slide ? 256 : 0) | (p.dive ? 512 : 0), Math.round(p.hp), Math.round(p.pl), r2(p.talk), WPS.indexOf(p.wp), r2(p.rel || 0), p.sc, p.kn, p.d, p.lv, p.lives, p.out ? 1 : 0, r2(p.prot)]) };
+  return { t: 's', vs: 1, T: r2(game.T), al: game.alert, lf: Math.round(v.left), pr: r2(Math.max(0, v.pre)), ts: v.ts, p: [...players.values()].map((p) => [p.id, ...b(p), r2(p.pitch), (p.crouch ? 1 : 0) | (p.sprint ? 2 : 0) | (p.air ? 4 : 0) | (p.ads ? 8 : 0) | (p.rag ? 16 : 0) | (p.down ? 32 : 0) | (p.slide ? 256 : 0) | (p.dive ? 512 : 0) | (p.lnT < 0 ? 4096 : p.lnT > 0 ? 8192 : 0), Math.round(p.hp), Math.round(p.pl), r2(p.talk), WPS.indexOf(p.wp), r2(p.rel || 0), p.sc, p.kn, p.d, p.lv, p.lives, p.out ? 1 : 0, r2(p.prot)]) };
 }
 function vsApply(m) {
   const v = game.vs; game.T = Math.abs(game.T - m.T) > 0.4 ? m.T : game.T; game.alert = m.al; v.left = m.lf; v.pre = m.pr; v.ts = m.ts;
   for (const [id, x, y, z, yaw, pitch, f, hp, pl, talk, w, rel, sc, k, d, lv, lives, out, prot] of m.p) {
-    const p = players.get(id); if (!p) continue; Object.assign(p, { hp, pl, sc, kn: k, d, lv, lives, prot }); p.out = !!out; if (p === me) continue; p.pitch = pitch; p.talk = talk; p.rel = rel; pushSnap(p, x, y, z, yaw); p.crouch = !!(f & 1); p.sprint = !!(f & 2); p.air = !!(f & 4); p.ads = !!(f & 8); p.slide = !!(f & 256); p.dive = !!(f & 512); p.wp = WPS[w] || 'pri'; if (!(f & 32) && p.down && !p.rag) p.down = false; if (!(f & 16) && p.rag && p.ragT > 0.5 && !(f & 32)) { p.rag = false; p.char.stopRag(); }
+    const p = players.get(id); if (!p) continue; Object.assign(p, { hp, pl, sc, kn: k, d, lv, lives, prot }); p.out = !!out; if (p === me) continue; p.pitch = pitch; p.talk = talk; p.rel = rel; pushSnap(p, x, y, z, yaw); p.crouch = !!(f & 1); p.sprint = !!(f & 2); p.air = !!(f & 4); p.ads = !!(f & 8); p.slide = !!(f & 256); p.dive = !!(f & 512); p.lnT = f & 4096 ? -1 : f & 8192 ? 1 : 0; p.wp = WPS[w] || 'pri'; if (!(f & 32) && p.down && !p.rag) p.down = false; if (!(f & 16) && p.rag && p.ragT > 0.5 && !(f & 32)) { p.rag = false; p.char.stopRag(); }
   }
 }
 // everyone else is drawn a tenth of a second in the past, sliding between two known positions. No jitter, no rubber band

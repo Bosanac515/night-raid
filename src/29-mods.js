@@ -27,7 +27,7 @@ function buildMod(o, m) {
   if (!m || !o) return null; if (m.k === 'con') return makeContract(o, (m.seed | 0) & 0xffffff); const E = MODS.find((e) => e.id === m.id); if (m.k !== 'esc' || !E) return null; const st = clamp(m.st | 0, 0, 2), S = E.st[st], c = modCount(o), who = MARK_N[(o.year + st) % MARK_N.length];
   return { k: 'esc', id: E.id, st, n: E.n, t: S.t, who, rule: S.rule || {}, goals: (S.goals || []).map(([k, n]) => [k, n === 'all' ? c.ev : k === 'side' ? Math.min(n, Math.max(1, c.side)) : k === 'dog' ? Math.min(n, c.dog + (S.rule?.dogs || 0)) : n]), pay: 500 + st * 500 };
 }
-const modPick = () => (prof.play === 'vs' || prof.play === 'boss' || prof.play === 'war' || prof.mod?.op !== prof.op ? null : prof.mod);
+const modPick = () => (prof.play === 'vs' || prof.play === 'boss' || prof.play === 'war' || prof.play === 'wave' || prof.mod?.op !== prof.op ? null : prof.mod);
 const modDone = () => !game.mod || game.mod.goals.every(([, n], i) => (game.fl['g' + i] || 0) >= n);
 function modTasks(add) { const M = game.mod; if (!M) return; M.goals.forEach(([k, n], i) => { const v = Math.min(n, game.fl['g' + i] || 0), g = k === 'mark' ? guards.find((q) => q.mark) : null; add('g' + i, GOAL_T[k](n, M) + (n > 1 ? ` ${v}/${n}` : ''), v >= n, g && !g.ko ? [[g.pos.x, g.pos.y + 2.6, g.pos.z]] : [], k === 'mark' ? 'TARGET' : ''); }); }
 function modStart() {   // guards are in place: pick the target and add the big ones. Same result on every screen

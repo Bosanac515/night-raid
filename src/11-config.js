@@ -1,6 +1,6 @@
 // ===== Everything a player can change. One object, saved in the browser, kept through progress resets =====
 const CFG0 = {
-  fov: 76, sens: 1, adsSens: 1, invY: 0, adsHold: 1, crouchHold: 0, sprintT: 0, shake: 1, bob: 1, wheelSwap: 1, toasts: 1,
+  fov: 76, sens: 1, adsSens: 1, invY: 0, adsHold: 1, crouchHold: 0, sprintT: 0, shake: 1, bob: 1, wheelSwap: 1, toasts: 1, leanHold: 0, leanAim: 1, pLean: 1,
   px: 'normal', perf: 'auto', lens: 0, shadows: 1, bright: 1, fps: 0, sky: 1,
   vMaster: 0.8, vMusic: 0.7, vFx: 1, vVoice: 1, vFoe: 1, vNarr: 1, cap: 1, muteBlur: 1,
   hud: 1, crossC: '#ffffff', crossS: 1, dot: 1, hitm: 1, map: 1, compass: 1, feed: 1, foeC: '#ff4a3d', subs: 1, calm: 0,
@@ -11,8 +11,8 @@ const saveCfg = () => store.set('cfg', cfg);
 // ---- what every key does. The first code is the one the game itself listens for; yours are translated into it
 const ACTS = [
   ['Moving', [['KeyW', 'Forward'], ['KeyS', 'Back'], ['KeyA', 'Left'], ['KeyD', 'Right'], ['Space', 'Jump, climb'], ['ShiftLeft', 'Run'], ['KeyC', 'Crouch, slide']]],
-  ['Fighting', [['Mouse0', 'Fire'], ['Mouse2', 'Aim'], ['KeyR', 'Reload'], ['KeyV', 'Bonk, takedown'], ['KeyG', 'Explosive'], ['KeyT', 'Gadget'], ['Digit4', 'Strap on armor'], ['Digit5', 'Shield'], ['Digit1', 'Main gun'], ['Digit2', 'Second gun'], ['Digit3', 'Melee'], ['KeyY', 'Admire your gun']]],
-  ['Hands and stealth', [['KeyF', 'Use'], ['KeyE', 'Drag, let go'], ['KeyU', 'Whistle'], ['KeyZ', 'Mark a guard (hold: sync fire)']]],
+  ['Fighting', [['Mouse0', 'Fire'], ['Mouse2', 'Aim'], ['KeyR', 'Reload'], ['KeyV', 'Bonk, takedown'], ['KeyG', 'Explosive'], ['KeyT', 'Gadget'], ['Digit4', 'Strap on armor'], ['Digit5', 'Shield'], ['Digit1', 'Main gun'], ['Digit2', 'Second gun'], ['Digit3', 'Melee'], ['KeyY', 'Inspect your weapon'], ['Comma', 'Lean left (or Q while aiming)'], ['Period', 'Lean right (or E while aiming)']]],
+  ['Hands and stealth', [['KeyF', 'Use'], ['KeyE', 'Drag, let go'], ['KeyU', 'Whistle'], ['KeyZ', 'Mark a guard or ping (hold: sync fire)']]],
   ['Squad', [['KeyQ', 'Orders (hold)'], ['KeyB', 'Emotes (hold)'], ['Tab', 'Inventory, scoreboard (hold)'], ['KeyX', 'Class kit'], ['Digit6', 'Master move'], ['KeyH', 'Swap teammate'], ['KeyN', 'Walkie-talkie (hold)'], ['KeyM', 'Proximity mic']]],
   ['Menu', [['KeyP', 'Pause'], ['F1', 'Key hints']]],
 ];

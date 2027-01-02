@@ -100,7 +100,7 @@ const LOBBY_MSG = ['card', 'sug', 'hb', 'roster', 'start', 'lobby', 'hello'];
 function netSend(m) { if (rangeOn && !LOBBY_MSG.includes(m.t)) return; if (net.host?.open) net.host.send(m); }
 function netCast(m, except) { if (rangeOn && !LOBBY_MSG.includes(m.t)) return; if (net.peer instanceof RoomPeer) { if (!net.conns.size) return; const all = [...net.conns.values()]; if (all.every((c) => c.ready && !c.direct)) { const x = except && net.conns.get(except); net.peer.line('*' + (x ? x.peer : ''), m); return; } } let s; for (const [id, c] of net.conns) if (id !== except && c.open && c.ready) { if (c.text) c.text((s ||= JSON.stringify(m))); else c.send(m); } }
 function netTell(id, m) { const c = net.conns.get(id); if (c?.open) c.send(m); }
-const roomSize = () => ((net.phase === 'game' ? game.vs : prof.play === 'vs') ? 8 : 4), freeSlot = () => Array.from({ length: roomSize() }, (_, i) => i).find((s) => !net.roster.some((r) => r.slot === s));
+const roomSize = () => ((net.phase === 'game' ? game.vs : prof.play === 'vs') ? 8 : 6), freeSlot = () => Array.from({ length: roomSize() }, (_, i) => i).find((s) => !net.roster.some((r) => r.slot === s));
 const cleanName = (s) => String(s || '').replace(/[^\p{L}\p{N} _.\-!?]/gu, '').trim().slice(0, 14) || 'Rookie';
 const cleanCard = (m) => ({ name: cleanName(m?.name), load: cleanLoad(m?.load), le: Array.isArray(m?.le) && m.le.length === 4 ? m.le.map(cleanLoad) : undefined, mx: ERA_Y.includes(m?.mx) ? m.mx : 1945, look: cleanLook(m?.look), sk: cleanSk(m?.sk), cls: CLASSES[m?.cls] ? m.cls : 'assault' });
 const myCard = () => cleanCard({ look: prof.look, name: store.get('name', ''), load: curLoad(), le: ERA_Y.map((y) => eraPick(curLoad(), y)), mx: topEra(), sk: prof.sk, cls: prof.cls });
@@ -164,7 +164,7 @@ setInterval(() => {
 let netT = 0;
 function netStep(dt) { if (rangeOn) return;
   if (net.role === 'solo' || !game.on || !me) return; netT -= dt; if (netT > 0) return; const slow = ownServer && !(isHost() ? [...net.conns.values()].every((c) => c.direct) : net.host?.direct); snapLag = slow ? 0.15 : 0.115; netT = game.phase === 'end' ? 0.5 : slow ? 0.1 : isHost() || ownServer ? 0.075 : 0.06;
-  if (isHost()) netCast(snapshot()); else netSend({ t: 'me', p: [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r2(me.yaw), r2(me.pitch)], f: (me.crouch ? 1 : 0) | (me.sprint ? 2 : 0) | (me.air ? 4 : 0) | (me.ads ? 8 : 0) | (me.rag ? 16 : 0) | (me.climb ? 64 : 0) | (me.slide ? 256 : 0) | (me.dive ? 512 : 0) | (me.shUp ? 1024 : 0) | (me.radio ? 2048 : 0), v: r2(voice.level), w: WPS.indexOf(me.wp), a: Math.max(0, PACT.indexOf(me.act || (L.mant ? 'vault' : ''))), r: r2(me.rel || 0) });
+  if (isHost()) netCast(snapshot()); else netSend({ t: 'me', p: [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r2(me.yaw), r2(me.pitch)], f: (me.crouch ? 1 : 0) | (me.sprint ? 2 : 0) | (me.air ? 4 : 0) | (me.ads ? 8 : 0) | (me.rag ? 16 : 0) | (me.climb ? 64 : 0) | (me.slide ? 256 : 0) | (me.dive ? 512 : 0) | (me.shUp ? 1024 : 0) | (me.radio ? 2048 : 0) | (me.lnT < 0 ? 4096 : me.lnT > 0 ? 8192 : 0), v: r2(voice.level), w: WPS.indexOf(me.wp), a: Math.max(0, PACT.indexOf(me.act || (L.mant ? 'vault' : ''))), r: r2(me.rel || 0) });
 }
 
 // ===== Which microphone. Left alone it follows the computer's default; picking one in Settings or the pause menu sticks =====

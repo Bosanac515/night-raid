@@ -1,7 +1,7 @@
 // ===== HUD =====
 let screenNow = 'menu';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-function showScreen(s) { screenNow = s; document.body.dataset.screen = s; }
+function showScreen(s) { screenNow = s; document.body.dataset.screen = s; if (s === 'menu' && finRoll) creditsRoll(finRoll); }
 function feedLine(parts) { const d = el('div'); for (const p of parts) { if (Array.isArray(p)) { const b = el('b', '', p[0]); b.style.color = p[1]; d.append(b); } else d.append(String(p)); } const f = $('feed'); f.append(d); while (f.children.length > 5) f.firstChild.remove(); setTimeout(() => d.remove(), 6500); }
 function xpPop(s, xp) { const d = el('div'); d.append(el('b', '', '+' + xp), el('span', '', s)); const f = $('pops'); f.prepend(d); while (f.children.length > 4) f.lastChild.remove(); setTimeout(() => d.remove(), 1900); sfx('xp'); }
 function toast(s) { const t = $('toast'); t.textContent = s; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go'); }
@@ -28,7 +28,7 @@ const mmc = $('mini').getContext('2d'); let mmT = 0, hudT = 0;
 function hudSquad(force) {
   const sq = $('squad'); if (force || sq.children.length !== players.size) { sq.replaceChildren(); for (const p of players.values()) { const r = el('div', p === me ? 'me' : ''), i = el('div', 'inf'); r.style.setProperty('--c', p.color); i.append(el('b', '', p.name), el('span'), el('i', 'hp'), el('i', 'pl')); i.children[2].append(el('u')); i.children[3].append(el('u')); r.append(faceIcon(p.slot, p.color, 0, SKINS[p.slot]), i); sq.append(r); p.row = r; } }
 }
-const MODE = { stick: 'With you', hold: 'Holding', task: 'On task', hunt: 'Hunting', watch: 'Overwatch' };
+const MODE = { stick: 'With you', hold: 'Holding', task: 'On task', hunt: 'Hunting', watch: 'Overwatch', carry: 'Carrying' };
 let flashWas = 0;
 function hudStep(dt) { { const f = clamp((L.flT || 0) / Math.max(0.01, (L.flM || 1) * 0.55)) * 0.97; if (f !== flashWas) { flashWas = f; $('flashO').style.opacity = f; } }
   labFrame++; hudT -= dt; const cp = camera.position, blind = D().blind; if (game.vs) vsHud(dt); if (game.phase === 'brief') { briefHud(); return; }
@@ -46,10 +46,10 @@ function hudStep(dt) { { const f = clamp((L.flT || 0) / Math.max(0.01, (L.flM ||
   const deg = ((-me.yaw * 180) / Math.PI + 3600) % 360; $('strip').style.transform = `translateX(${-(deg / 45) * 60 - 480}px)`;
   if (game.vs) vsLabels(cp); else for (const p of players.values()) { if (p === me) { if (p.bubT > 0 && me.rag) label('b' + p.id, _tg.copy(p.char.pts[H]).setY(p.char.pts[H].y + 0.7), 'say', p.bubble); continue; } const q = _tg.copy(p.hid >= 0 ? p.pos : p.char.pts[H]); q.y += p.hid >= 0 ? 1.4 : 0.7; const d = cp.distanceTo(q); if (d < 70) label('p' + p.id, q, p.down ? 'nm dn' : 'nm', p.down ? `${p.name} · HELP` : p.ready ? `${p.name} · ready` : p.name, p.down ? RED : p.color); if (p.bubT > 0 && d < 35) { q.y += 0.32; label('b' + p.id, q, 'say', p.bubble); } }
   if (dogs.length) dogLabels(cp);
-  if (L.roll && L.rollQ) label('roll', L.rollQ, 'ic wk', `((•)) ${Math.ceil(Math.max(0, L.roll.t))}`); lkStep(0.016);
+  pingHud(); if (L.roll && L.rollQ) label('roll', L.rollQ, 'ic wk', `((•)) ${Math.ceil(Math.max(0, L.roll.t))}`); lkStep(0.016);
   let arcs = 0; const ar = $('arcs').children;
   for (const g of guards) {
-    if (g.part) continue; const mk = game.marks.get(g.id); if (g.ko) { if (!(g.boxed >= 0) && cp.distanceTo(g.pos) < 14 && g.char.still > 5) label('z' + g.id, _tg.copy(g.char.pts[H]).setY(g.char.pts[H].y + 0.8), 'zz', 'z z z'); continue; } const q = _tg.copy(g.char.pts[H]); q.y += 0.8; const d = cp.distanceTo(q); if (g.hitT > 0 && d < 45 && !g.name && !blind) { guardBar(g, q); q.y += 0.16; }
+    if (g.part || (g.type[0] === 'z' && !g.ko)) continue; const mk = game.marks.get(g.id); if (g.ko) { if (!(g.boxed >= 0) && cp.distanceTo(g.pos) < 14 && g.char.still > 5) label('z' + g.id, _tg.copy(g.char.pts[H]).setY(g.char.pts[H].y + 0.8), 'zz', 'z z z'); continue; } const q = _tg.copy(g.char.pts[H]); q.y += 0.8; const d = cp.distanceTo(q); if (g.hitT > 0 && d < 45 && !g.name && !blind) { guardBar(g, q); q.y += 0.16; }
     if (mk) { const rd = mk.n && [...players.values()].some((p) => p.bot && p.ready && p.aimAt === g.id); label('k' + g.id, _tg.clone().setY(q.y + 0.15), 'tag' + (mk.n ? ' num' : '') + (rd ? ' rdy' : ''), mk.n ? String(mk.n) : `${d | 0}m`); q.y += 0.55; }
     if (g.state === 'nap') { if (d < 20) label('z' + g.id, q, 'zz', 'z z z'); } else if (g.state === 'combat' || g.state === 'siren') { if (d < 60) { const wk = d < 22 && isWeak(g); label('g' + g.id, q, wk ? 'ic wk' : g.state === 'siren' ? 'ic sir' : 'ic al', wk ? '✶ ✶' : g.state === 'siren' ? 'SIREN!' : '!'); } } else if (g.state !== 'held' && !blind && (g.state !== 'routine' || g.aware > 0.12)) { if (d < 48) label('g' + g.id, q, 'ic', '?', `hsl(${lerp(52, 8, g.aware)} 100% 62%)`); }
     if (g.bubT > 0 && d < 40) { q.y += 0.5; label('b' + g.id + 'g', q, voLang() ? 'say foe' : 'say', g.bubble); }
