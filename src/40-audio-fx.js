@@ -1,8 +1,8 @@
 // ===== Sound, all synthesised =====
-let AC = null, wet = null, crunch = null, master, musicBus, noiseBuf, volume = store.get('vol', 0.8);
+let AC = null, wet = null, crunch = null, master, musicBus, fxBus, noiseBuf, volume = cfg.vMaster;
 // Looking somewhere else (another tab or window) silences everything you hear, friends included. Your own mic carries on
 let hush = null;
-const quiet = (q) => { if (hush) hush.gain.value = q ? 0 : 1; };
+const quiet = (q) => { if (hush) hush.gain.value = q && cfg.muteBlur ? 0 : 1; };
 addEventListener('blur', () => quiet(true)); addEventListener('focus', () => quiet(document.hidden)); addEventListener('pointerdown', () => quiet(false), true); document.addEventListener('visibilitychange', () => quiet(document.hidden || !document.hasFocus()));
 function audioOn() {
   if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
@@ -11,15 +11,15 @@ function audioOn() {
   // one shared room for everything: a short slap off nearby walls, then a long soft valley echo
   { const n = (AC.sampleRate * 2.6) | 0, ir = AC.createBuffer(2, n, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const t = i / AC.sampleRate, k = Math.exp(-t * 3.4) * 0.5 + (t > 0.09 && t < 0.13 ? 0.5 : 0) + (t > 0.24 + c * 0.02 && t < 0.3 ? 0.3 : 0) + (t > 0.52 && t < 0.6 ? 0.14 : 0), r = Math.random() * 2 - 1; lp += (r - lp) * clamp(0.75 - t * 0.4, 0.12, 1); d[i] = lp * k * (t < 0.012 ? 0 : 1); } } const cv = AC.createConvolver(); cv.buffer = ir; wet = AC.createGain(); wet.gain.value = 0.55; wet.connect(cv); cv.connect(master); }
   { const n = 512, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(x * 2.6); } crunch = c; }
-  musicBus = AC.createGain(); musicBus.gain.value = 0.3; musicBus.connect(master);
+  musicBus = AC.createGain(); musicBus.gain.value = 0.43 * cfg.vMusic; musicBus.connect(master); fxBus = AC.createGain(); fxBus.gain.value = cfg.vFx; fxBus.connect(master);
   noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // crickets and wind
   const w = AC.createBufferSource(); w.buffer = noiseBuf; w.loop = true; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 320; const g = AC.createGain(); g.gain.value = 0.05; w.connect(f); f.connect(g); g.connect(master); w.start();
   setInterval(() => { if (AC.state === 'running' && !game.alert) { const t = AC.currentTime, f0 = rand(3900, 4600), v = rand(0.004, 0.014); for (let i = 0; i < 4; i++) tone(master, f0, f0, 0.03, v, 'sine', t + i * 0.055); } }, 620);
 }
 function panner(p) {
-  if (!p) return master;
-  const n = AC.createPanner(); n.panningModel = 'equalpower'; n.distanceModel = 'inverse'; n.refDistance = 4; n.rolloffFactor = 1.1; n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; n.connect(master); setTimeout(() => n.disconnect(), 4000); return n;
+  if (!p) return fxBus;
+  const n = AC.createPanner(); n.panningModel = 'equalpower'; n.distanceModel = 'inverse'; n.refDistance = 4; n.rolloffFactor = 1.1; n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; n.connect(fxBus); setTimeout(() => n.disconnect(), 4000); return n;
 }
 function env(g, t, v, d, a = 0.003) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(v, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
 function tone(out, f0, f1, d, v, type = 'sine', t = AC.currentTime, a) { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); env(g, t, v, d, a); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05); }

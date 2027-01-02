@@ -38,7 +38,7 @@ function timerStep() {
     const pins = $('lockPins'); if (pins.children.length !== k.pins) pins.replaceChildren(...Array.from({ length: k.pins }, () => el('i')));
     [...pins.children].forEach((e, i) => e.classList.toggle('on', i < k.set));
     $('lockZone').style.left = k.at * 100 + '%'; $('lockZone').style.width = k.w * 100 + '%'; $('lockNeedle').style.left = k.x * 100 + '%'; box.dataset.hit = k.flash > 0.25 ? 'yes' : k.flash < -0.25 ? 'no' : '';
-    $('lockTip').textContent = prof.runs > 2 ? '' : `${inp.touch ? 'USE' : 'F'} in the green`;
+    $('lockTip').textContent = prof.runs > 2 ? '' : `${inp.touch ? 'USE' : keyLabel('KeyF')} in the green`;
   }
   // a ring that counts down whatever you are holding, or how long until your charge goes off
   const t = $('timer'); let left = 0, part = 0, hot = false, note = '';

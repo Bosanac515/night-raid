@@ -36,7 +36,7 @@ function kitGive() { let any = false; for (const s of ['pri', 'sec']) { const W 
 function classReset() { for (const k of kits) scene.remove(k.g); for (const t of turrets) scene.remove(t.g); kits.length = turrets.length = 0; scanT = 0; CD.cls = CD.cap = 0; }
 // ---- the two round buttons next to your health
 let abK = ''; function abilHud() {
-  const c = CLASSES[clsOf(me)], q = capNow(), k = [clsOf(me), q?.[0], Math.ceil(CD.cls), Math.ceil(CD.cap), L.adrT > 0] + ''; if (k === abK) return; abK = k; const mk = (key, ic, n, cd, mx, col) => { const d = el('div', cd > 0 ? 'cd' : 'rdy'); d.style.setProperty('--c', col); d.style.setProperty('--f', `${cd > 0 ? (1 - cd / mx) * 360 : 360}deg`); d.title = n; d.append(icon(ic), el('kbd', '', key)); if (cd > 0) d.append(el('b', '', Math.ceil(cd))); return d; };
+  const c = CLASSES[clsOf(me)], q = capNow(), k = [clsOf(me), q?.[0], Math.ceil(CD.cls), Math.ceil(CD.cap), L.adrT > 0, inp.pad] + ''; if (k === abK) return; abK = k; const mk = (key, ic, n, cd, mx, col) => { const d = el('div', cd > 0 ? 'cd' : 'rdy'); d.style.setProperty('--c', col); d.style.setProperty('--f', `${cd > 0 ? (1 - cd / mx) * 360 : 360}deg`); d.title = n; d.append(icon(ic), el('kbd', '', hintKey(key))); if (cd > 0) d.append(el('b', '', Math.ceil(cd))); return d; };
   $('abil').replaceChildren(mk('X', c.ic, c.k, CD.cls, c.cd, c.c), ...(q && !game.vs?.mode?.match?.(/gun|bullet/) ? [mk('6', { ghostw: 'cloth', adren: 'flex', turret: 'hit', rally: 'pows' }[q[0]], q[1], CD.cap, CAP_CD[q[0]], SKILLS.find((b) => b[2].includes(q))[1])] : []));
 }
 // ---- the skill tree: four constellations

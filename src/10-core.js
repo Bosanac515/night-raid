@@ -149,7 +149,7 @@ const post = {
   }),
 };
 post.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post.mat));
-let pixelMode = store.get('pixels', 'normal'), lensOn = store.get('lens', false), perfMode = store.get('perf', 'auto'), pixScale = 2, slowK = 0, qual = 0, shTick = 0;
+let pixelMode = 'normal', lensOn = false, perfMode = 'auto', pixScale = 2, slowK = 0, qual = 0, shTick = 0;
 // 0 everything on, 1 shadows redraw every third frame, 2 smaller shadows and bigger pixels, 3 no shadows, bigger pixels still
 function setQual(q) { q = clamp(q, 0, 3); if (perfMode === 'pretty') q = 0; if (perfMode === 'fast') q = Math.max(2, q); qual = q; slowK = q > 2 ? 2 : q > 1 ? 1 : 0; if (typeof moon !== 'undefined' && moon && !LOW) { const s = q > 1 ? 768 : 1536; if (moon.shadow.mapSize.x !== s) { moon.shadow.mapSize.set(s, s); moon.shadow.map?.dispose(); moon.shadow.map = null; } moon.shadow.intensity = q > 2 ? 0 : 1; } renderer.shadowMap.autoUpdate = q < 1; resize(); }
 function resize() {
