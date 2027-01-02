@@ -3,7 +3,7 @@
 const pillar = (M, x, z, s = 1.5, h = 5.2, c = '#a89ac8') => { (M.pil ||= []).push({ x, z, s, h, c }); M.clear(x, z, s + 1); };
 const ring0 = (M, n, r, f) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; f(Math.sin(a) * r, Math.cos(a) * r, i); } };
 const HUNTS = [
-  { id: 'kettle', boss: 1, year: 1945, era: 1945, n: 'The Iron Kettle', place: 'A railway yard nobody admits to', land: 'desert', sky: 'dusk', half: [38, 38], hp: 6600, sh: [0.34, 0.3, 0.36], wrap: 'boiler', prize: 'Boiler plate wrap',
+  { id: 'kettle', boss: 1, year: 1945, era: 1945, n: 'The Iron Kettle', place: 'A railway yard nobody admits to', land: 'desert', sky: 'dusk', half: [38, 38], hp: 5600, sh: [0.36, 0.3, 0.34], wrap: 'boiler', prize: 'Boiler plate wrap',
     brief: 'A steam engine that left its rails and learned to hate people. It charges. It does not check what is in the way.', tip: ['Stand in front of a pillar when it charges', 'Side tanks first, then the gun ring, then the boiler at the back'], phs: ['Burst the side tanks', 'Hit the gun ring while it reloads', 'Make it crash, then shoot the boiler'],
     build(M) {
       for (let i = 0; i < 4; i++) { M.paint(-38, -27 + i * 18, 38, -25.4 + i * 18); }
@@ -11,7 +11,7 @@ const HUNTS = [
       for (const [x, z] of [[-30, -28], [28, -30], [-31, 27], [30, 26]]) { M.stack(x, z, 6, 2.6, 2.6, '#c8603a'); M.crates(x + (x < 0 ? 6 : -6), z, 4); M.barrels(x, z + (z < 0 ? 5 : -5), 4); }
       M.bags(-7, 30, 4); M.bags(8, 30, 4); M.bags(-34, 10, 5, false); M.bags(34, -12, 5, false); M.wreck(-8, -33); M.wreck(18, -34); M.lamp(-20, 20); M.lamp(20, -20); M.lamp(-20, -20); M.lamp(20, 20); M.ammoAt = [[-33, 18], [33, -20], [4, 34]];
     } },
-  { id: 'mole', boss: 1, year: 1968, era: 1968, n: 'The Mole', place: 'A quarry with too many tunnels', land: 'jungle', sky: 'dawn', half: [38, 38], hp: 8000, sh: [0.36, 0.32, 0.32], wrap: 'hazard', prize: 'Hazard tape wrap',
+  { id: 'mole', boss: 1, year: 1968, era: 1968, n: 'The Mole', place: 'A quarry with too many tunnels', land: 'jungle', sky: 'dawn', half: [38, 38], hp: 5600, sh: [0.5, 0.25, 0.25], wrap: 'hazard', prize: 'Hazard tape wrap',
     brief: 'A drilling machine the size of a church. It comes up where you were standing. Do not be standing there.', tip: ['Watch the dirt. When it turns red, run', 'Its vents open for a few seconds after it comes up'], phs: ['Hit the side vents when it surfaces', 'Now the top vent', 'Shoot the drill motor while it is jammed'],
     build(M) {
       for (const [x, z] of [[-17, -15], [18, -13], [-15, 17], [17, 16], [0, 0]]) { M.slab(x, z, 7, 7); } for (const [x, z] of [[-29, -3], [29, 4], [3, -29], [-4, 28]]) pillar(M, x, z, 1.4, 4, '#9a8a6a');
@@ -156,9 +156,9 @@ const BRAIN = {
     if (B.mode === 'roar') { B.v = 0; if (B.t > 2.6) { huntMode('move'); B.cd = 1; } return; } if (B.mode === 'stun') { if (B.t > B.sT) { huntMode('move'); B.cd = 2.2; B.open = 0; } return; }
     if (B.mode === 'charge') { if (B.t < B.wind) { B.v = 0; return; } B.v = 19; const fx = -Math.sin(B.yaw), fz = -Math.cos(B.yaw), hit = huntWalk(B.x + fx * B.v * dt, B.z + fz * B.v * dt, 3.4); let pil = hit && hit !== 'wall' ? hit : null; if (!pil) for (const q of B.pils) if (!q.sol.dead && bodyGap(q).d < 2.9 + q.s && bodyGap(q).f > 0.6) pil = q; if (pil) { setFlag('pl' + B.pils.indexOf(pil)); stunFor(B, 7.5); } else if (hit || B.t > B.wind + 3.2) { if (hit) { cast({ t: 'hfx', k: 'bump' }); if (B.ph === 2) stunFor(B, B.pils.some((q) => !q.sol.dead) ? 3.4 : 5.5); else huntMode('move'); } else huntMode('move'); B.cd = 2; } return; }
     if (!p) { B.v = 0; return; } const d = face(p.pos.x, p.pos.z, 0.62 * E), want = far > 11 ? 3.4 * E : far < 6 ? 2.2 : 2.8; B.v = damp(B.v, d < 1.1 ? want : want * 0.45, 2, dt); const h = huntWalk(B.x - Math.sin(B.yaw) * B.v * dt, B.z - Math.cos(B.yaw) * B.v * dt, 3.2); if (h) B.yaw += 0.5 * dt;
-    B.mg = (B.mg || 0) - dt; if (B.mg < 0 && B.ph < 2 && far < 34) { B.mgN = (B.mgN || 0) + 1; B.mg = B.mgN % 14 < 7 ? 0.11 : 0.3; if (B.mgN % 14 < 7) huntGun(p, V(B.x, 3.6, B.z).add(V(-Math.sin(B.yaw) * 4, 0, -Math.cos(B.yaw) * 4)), 1, 5); }
+    B.mg = (B.mg || 0) - dt; if (B.mg < 0 && B.ph < 2 && far < 34) { B.mgN = (B.mgN || 0) + 1; B.mg = B.mgN % 14 < 7 ? 0.11 : 0.3; if (B.mgN % 14 < 7) huntGun(p, V(B.x, 3.6, B.z).add(V(-Math.sin(B.yaw) * 4, 0, -Math.cos(B.yaw) * 4)), 1, 4); }
     if (B.cd < 0) { B.n++; const pillsLeft = B.pils.filter((q) => !q.sol.dead).length; if (B.n % 3 === 0 || (B.ph === 2 && B.n % 2 === 0)) { const a = Math.atan2(-(p.pos.x - B.x), -(p.pos.z - B.z)); B.yaw = a; B.wind = 1.45 / E + 0.35; huntMode('charge'); hz({ k: 'line', x: r2(B.x), z: r2(B.z), yaw: a, len: 52, w: 6.4, T: B.wind, d: 0, q: 1 }); cast({ t: 'hfx', k: 'whistle' }); void pillsLeft; return; }
-      const n = 3 + B.ph * 2; for (let i = 0; i < n; i++) { const q = pick(huntFoes()) || p, [x, z] = aheadOf(q, 0.5), s = i ? 5 : 0; hz({ k: 'ring', x: r2(x + rand(-s, s)), z: r2(z + rand(-s, s)), r: 3.3, T: 1.5 + i * 0.28, d: 42 }); } cast({ t: 'hfx', k: 'gun', n }); B.reT = B.ph === 1 ? 6.5 : 0; B.cd = B.ph === 1 ? 8.2 : 4.6 / E; }
+      const n = 3 + B.ph * 2; for (let i = 0; i < n; i++) { const q = pick(huntFoes()) || p, [x, z] = aheadOf(q, 0.5), s = i ? 5 : 0; hz({ k: 'ring', x: r2(x + rand(-s, s)), z: r2(z + rand(-s, s)), r: 3.3, T: 1.5 + i * 0.28, d: 36 }); } cast({ t: 'hfx', k: 'gun', n }); B.reT = B.ph === 1 ? 6.5 : 0; B.cd = B.ph === 1 ? 8.2 : 4.6 / E; }
   },
   mole(B, dt, p, far, E, face) {
     B.v = 0; if (B.mode === 'roar') { if (B.t > 2.2) huntMode('under'); B.open = 0; return; }

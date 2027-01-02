@@ -195,6 +195,9 @@ function boardGo(setup) {
 }
 const share = () => { if (net.role === 'host' && net.phase === 'lobby') pushRoster(); };
 function drawBoard() {
+  const fi = pad.el && $('hboard').contains(pad.el) ? navList().indexOf(pad.el) : -1; drawBoard2(); if (fi >= 0) padFocus(navList()[fi] || null);
+}
+function drawBoard2() {
   const W = watching(), id = W ? lobbyOp().heist || boardId : boardId, h = HEISTS[id], B = W ? { d: {}, crew: {}, ap: 'quiet', ...(net.dn?.[6] ? cleanHs(net.dn[6]) : {}) } : boardOf(id), ready = !W && boardReady(id), L2 = setsFor(id, B.ap), fee = W || B.fee || prof.all ? 0 : heistFee(id), cut = crewCut(B.crew), est = nice((bagWorth(id, prof.diff) * h.bags + 40000 * ERA_PAY[eraKey(h.era)] * DIFF_PAY[prof.diff]) * tired(id) * (1 - cut / 100)), lock = (e) => !prof.all && topEra() < e;
   $('bdTabs').replaceChildren(...HST.map((k) => { const q = HEISTS[k], no = W ? k !== id : lock(q.era); return btn((k === id ? 'on' : '') + (no ? ' lock' : ''), () => { if (no) return sfx('dry'); boardOpen(k); }, el('small', '', q.year), el('b', '', q.n)); }));
   const main = el('div', 'bdpic big'); main.style.backgroundImage = `url("shots/${id}.jpg"), linear-gradient(135deg,#6a4a2a,#2a2040)`; main.append(el('b', '', h.n), el('span', '', `${h.place} · ${h.year}`)); $('bdMain').replaceChildren(main, el('p', 'bdnote', h.brief));
