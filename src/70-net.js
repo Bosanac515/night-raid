@@ -115,7 +115,7 @@ async function hostGame() {
   net.peer.on('connection', (c) => {
     let id = null; c.seen = performance.now();
     c.on('data', (m) => {
-      if (!m || typeof m !== 'object') return; c.seen = performance.now(); if (m.t === 'hb') return;
+      if (!m || typeof m !== 'object') return; c.seen = performance.now(); if (m.t === 'hb') { if (id && m.e) { const p = Math.max(1, Math.round(performance.now() - m.e)); c.ms = c.ms ? Math.round(c.ms * 0.5 + p * 0.5) : p; (net.st ||= {})[id] = [clamp(m.f | 0, 0, 999), Math.min(c.ms, 9999)]; } return; }
       if (m.t === 'hello' && !id) {
         if (m.v !== VERSION) { c.send({ t: 'no', s: 'You and the host have different versions. Both refresh the page.' }); return; }
         if (net.phase === 'game') { const b = net.roster.find((r) => r.bot); if (freeSlot() === undefined && b) { net.roster = net.roster.filter((r) => r !== b); cast({ t: 'part', i: b.id }); } }
@@ -145,7 +145,7 @@ async function joinGame(code) {
     net.fail = (s) => no(new Error(s)); const to = setTimeout(() => no(new Error('Could not reach the host. Their network may be blocking it.')), 15000), c = net.peer.connect(roomId(code), { reliable: true, serialization: 'json' }); net.host = c;
     c.on('open', () => c.send({ t: 'hello', v: VERSION, ...myCard() }));
     c.on('data', (m) => {
-      net.seen = performance.now(); if (m.t === 'hb') return;
+      net.seen = performance.now(); if (m.t === 'hb') { if (m.st && typeof m.st === 'object') { net.st = m.st; net.ping = m.st[net.id]?.[1] || 0; } netSend({ t: 'hb', e: m.e, f: myFps() }); return; }
       if (m.t === 'welcome') { clearTimeout(to); net.fail = null; net.id = m.id; net.roster = m.roster; ok(); if (m.game) { onEvent({ t: 'start', r: m.roster, d: m.dn[0], n: m.dn[1], o: m.dn[2], x: m.dn[3], g: m.dn[4], mo: m.dn[5], v: m.vs ? m.vs.v : undefined }); if (m.vs) { vsCatchUp(m.vs); voice.callAll(); return; } m.game.cr?.forEach(([x, y, z, a, st], i) => { const c = cars[i]; if (!c) return; Object.assign(c, { x, y, z, yaw: a, tx: x, ty: y, tz: z, tyaw: a }); carPark(c); st.forEach((q, s) => { const p = q && players.get(q); if (p) { c.seats[s] = q; p.car = [i, s]; if (!s) c.sol.dead = true; } }); }); for (const i of m.game.f) { fences[i].alive = false; fences[i].solid.dead = true; fences[i].mesh.visible = false; } m.game.d.forEach((o, i) => { if (o) { doors[i].open = true; doors[i].solid.dead = true; doors[i].mesh.visible = false; } }); if (m.game.b) onEvent({ t: 'barracks' }); game.T = m.game.T; m.game.c.forEach((c, i) => (sirens[i].cut = !!c)); if (!m.game.pw) { game.power = 0; setPower(false); } if (m.game.ph !== 'brief') { game.phase = m.game.ph; hudGo(); } baseCatchUp(m.game.base); for (const [i, v] of m.game.sh || []) { const p = players.get(i); if (p) p.sh = v; } for (const [i, e] of m.game.out || []) { const p = players.get(i); if (p) { p.out = true; p.goneBy = e; } } mapV++; m.game.bx.forEach((b, i) => { if (b >= 0 && guards[i]) guards[i].boxed = b; }); m.game.u.forEach((b, i) => { if (b && guards[i]) { guards[i].bare = true; guards[i].char.setOutfit('undies'); guards[i].char.hatM.visible = false; } }); for (const [i, d] of m.game.dr) { const p = players.get(i); if (p) { p.dis = d; p.char.setOutfit(d === 2 ? 'officer' : 'grunt'); } } buildNav(); } else { net.phase = 'lobby'; onLobby(); } voice.callAll(); }
       else if (m.t === 'no') { clearTimeout(to); no(new Error(m.s)); }
       else if (m.t === 'hq') hqHear(m);
@@ -159,7 +159,7 @@ async function joinGame(code) {
 // heartbeat, so a closed laptop or crashed tab is noticed within seconds
 setInterval(() => {
   const now = performance.now(); if (now - (net.beat || now) > 6000) { for (const c of net.conns.values()) c.seen = now; net.seen = now; } net.beat = now;
-  if (net.role === 'host') { netCast({ t: 'hb' }); for (const c of [...net.conns.values()]) if (now - c.seen > 9000) { c.gone(); c.close(); } }
+  if (net.role === 'host') { const st = (net.st ||= {}); st[net.id] = [myFps(), 0]; for (const k in st) if (k !== net.id && !net.conns.has(k)) delete st[k]; netCast({ t: 'hb', e: now, st }); for (const c of [...net.conns.values()]) if (now - c.seen > 9000) { c.gone(); c.close(); } }
   else if (net.role === 'client' && net.phase !== 'menu') { netSend({ t: 'hb' }); if (now - net.seen > 10000) quitToMenu('Lost the connection to the host.'); }
 }, 2000);
 let netT = 0;

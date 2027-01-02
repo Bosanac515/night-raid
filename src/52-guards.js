@@ -24,7 +24,7 @@ function sight(g, p) {
 }
 
 function noise(at, r, kind, by) {
-  if (!isHost() || game.phase !== 'play') return; r *= D().hear;
+  if (!isHost() || game.phase !== 'play') return; r *= D().hear * (game.bangT > 0 ? 0.12 : 1);
   for (const g of guards) {
     if (!active(g)) continue; const d = Math.hypot(g.pos.x - at.x, g.pos.z - at.z); if (d > r) continue; if (g.state === 'nap' && d > r * (kind === 'gun' ? 0.7 : 0.4)) continue; if (kind === 'step' && by?.dis && by.speed < 5) continue;
     if (busy(g)) { if (g.seenT > 1.5 && kind !== 'music' && kind !== 'can') g.lastSeen.set(at.x, 0, at.z); continue; }
@@ -70,6 +70,7 @@ function directorStep(dt) {
 }
 
 function guardStep(g, dt) {
+  if (game.truce && !g.ko) { g.act = 'clap'; stand(g, dt); const p = nearestPlayer(g.pos); if (p) g.yaw = dampAng(g.yaw, yawTo(g.pos, p.pos), 4, dt); return; }
   if (g.ko) { g.koT += dt; return; } if (g.type === 'civ') return civStep(g, dt); if (g.type[0] === 'z') return zedStep(g, dt); if (g.state === 'held') { heldStep(g, dt); return; } if (dazeStep(g, dt)) { stand(g, dt); return; } g.seenT += dt; g.stateT += dt; g.mood = Math.max(0, g.mood - dt);
   if ((g.senseT -= dt) <= 0 && g.state !== 'nap') {
     const st = 0.12; g.senseT = st; let best = null, bv = 0; for (const p of players.values()) if (!p.down && !p.aboard) { const v = sight(g, p) * (busy(g) && p.id === g.target ? 1.25 : 1); if (v > bv) { bv = v; best = p; } }

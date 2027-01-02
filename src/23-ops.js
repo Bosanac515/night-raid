@@ -110,7 +110,7 @@ const VEH_SEAT = { heli: 1.0, boat: 0.55, truck: 1.1, plane: 1.1 };
 
 // ---- world building
 function buildOpWorld(id) {
-  const op = opDef(id), L2 = LAND[op.land], K = kit(900 + OPS.indexOf(op) * 7); const [hw, hd] = op.half; K.hw = hw; K.hd = hd; const M = opMaker(K, op, L2), P = ((M.marks = []), op.boss || op.war || op.wave || op.plain ? M : opGrown(M, op)); if (op.boss || op.war || op.wave || op.plain) { M.grass = []; M.slabs = []; M.slab = (x, z, w, d) => { M.clear(x, z, w / 2 + 1); M.slabs.push({ x, z, w, d }); K.box(x, z, w, d, 0.85, '#b8b0c8', TX.stone); K.B.t(TX.flat).box(x, 0.87, z, w - 0.6, 0.05, d - 0.6, '#d0c8e0'); }; op.build(M); } else { op.build(P); opExtras(P, M, op); }
+  const op = opDef(id), L2 = LAND[op.land], K = kit(900 + (op.sd ?? OPS.indexOf(op)) * 7); const [hw, hd] = op.half; K.hw = hw; K.hd = hd; const M = opMaker(K, op, L2), P = ((M.marks = []), op.boss || op.war || op.wave || op.plain ? M : opGrown(M, op)); if (op.boss || op.war || op.wave || op.plain) { M.grass = []; M.slabs = []; M.slab = (x, z, w, d) => { M.clear(x, z, w / 2 + 1); M.slabs.push({ x, z, w, d }); K.box(x, z, w, d, 0.85, '#b8b0c8', TX.stone); K.B.t(TX.flat).box(x, 0.87, z, w - 0.6, 0.05, d - 0.6, '#d0c8e0'); }; op.build(M); } else { op.build(P); opExtras(P, M, op); }
   // the edge of the map: invisible, with scenery beyond it
   for (const [x, z, a, b] of [[0, -hd - 0.5, hw * 2 + 2, 1], [0, hd + 0.5, hw * 2 + 2, 1], [-hw - 0.5, 0, 1, hd * 2], [hw + 0.5, 0, 1, hd * 2]]) K.sol(x - a / 2, 0, z - b / 2, x + a / 2, 9, z + b / 2, { noClimb: true, see: false, shot: false });
   // ground, painted where paths, floors and water go
@@ -168,7 +168,7 @@ const opOpen = (o) => (o.after === undefined || [o.after].flat().every(opDone)) 
 function opTasks() {
   const O = game.op, out = [], add = (id, t, done, at, tag, opt) => out.push({ id, t, done: !!done, at, tag, opt });
   if (wave) return waveTasks(); if (war) return warTasks(); if (hunt) return huntTasks(); modTasks(add); if (!game.mod?.only) O.obj.forEach((o, i) => { if (!opOpen(o)) return; if (o.prop === 'art' && opDone(i)) return; const held = o.k === 'haul' ? ` ${Math.min(o.n, game.fl['p' + i] || 0)}/${o.n}` : o.k === 'hold' ? ` ${Math.min(o.secs, game.fl['p' + i] || 0)}/${o.secs}s` : ''; let at = [[o.x, 2.4, o.z]]; if (o.k === 'ko') { const g = guards.find((q) => q.plan.opI === i); if (g) at = [[g.pos.x, g.pos.y + 2.5, g.pos.z]]; } add('o' + i, o.l + held, opDone(i), at, o.tag, o.opt); });
-  if (game.fl.fld !== undefined) add('fld', `The tunnel floods in ${clock(game.fl.fld)}`, false, []); if (flag('need')) { if (pows.length && !game.mod?.only) add('bring', `Get everyone aboard ${game.saved}/${pows.length}`, game.saved >= pows.length, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); add('leave', `Get to ${O.exit.n}`, false, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); }
+  if (game.fl.fld !== undefined) add('fld', `The tunnel floods in ${clock(game.fl.fld)}`, false, []); if (flag('need')) { if (pows.length && !game.mod?.only) add('bring', `Get everyone aboard ${game.saved}/${pows.length}`, game.saved >= pows.length, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); add('leave', `Get to ${O.exit.n.replace(/^The /, 'the ')}`, false, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); }
   sideTasks(add); return out;
 }
 function opAct(p, m) {   // host: something you held F for

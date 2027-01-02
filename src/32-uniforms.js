@@ -1,5 +1,6 @@
 // ===== What the other side wears: made for each place and year. Armies carry their flag, gangs and armed groups wear their own clothes and no flag =====
 Object.assign(HATS, {
+  fedora: (b, c) => { b.t(TX.cloth).cyl(0, 0.34, 0.03, 0.3, 0.37, 0.3, c, { seg: 9 }).cyl(0, 0.2, 0.02, 0.6, 0.56, 0.045, c, { seg: 12 }).cyl(0, 0.24, 0.03, 0.385, 0.385, 0.08, '#20243f', { seg: 9 }).box(0, 0.49, 0.03, 0.1, 0.04, 0.4, '#20243f'); },
   capf: (b, c) => { b.t(TX.cloth).cyl(0, 0.27, 0.03, 0.36, 0.41, 0.22, c, { seg: 8 }).cyl(0, 0.385, 0.03, 0.3, 0.36, 0.05, c, { seg: 8 }).t(TX.leather).box(0, 0.14, -0.44, 0.44, 0.045, 0.2, '#3a2c20', { rx: 0.25 }); },
   capb: (b, c) => { b.t(TX.cloth).add(new THREE.SphereGeometry(0.41, 9, 5, 0, TAU, 0, Math.PI / 2), c, mat4(0, 0.1, 0.03, { sy: 0.85 })).box(0, 0.13, -0.5, 0.46, 0.045, 0.32, c, { rx: 0.14 }); },
   helm: (b, c) => { const d = '#' + new THREE.Color(c).multiplyScalar(0.72).getHexString(); b.t(TX.metal).add(new THREE.SphereGeometry(0.44, 9, 5, 0, TAU, 0, Math.PI / 2), c, mat4(0, 0.09, 0.03, { sy: 0.9 })).cyl(0, 0.1, 0.02, 0.45, 0.5, 0.07, d, { seg: 9 }).t(TX.leather).cyl(0, 0.19, 0.03, 0.442, 0.452, 0.05, '#4a3424', { seg: 9 }); },
