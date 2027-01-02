@@ -101,14 +101,20 @@ scene.add(camera);
 
 function retro(m, { dens = 0.5, rim = 0 } = {}) {
   m.onBeforeCompile = (s) => {
-    s.uniforms.uAtlas = { value: atlas };
+    s.uniforms.uAtlas = { value: atlas }; s.uniforms.uReal = realU;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float tx; varying float vTx; varying vec3 vOp; varying vec3 vOn; varying vec3 vRn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTx = tx; vOp = position; vOn = normal;').replace('#include <project_vertex>', '#include <project_vertex>\nvRn = normalize(transformedNormal);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas; varying float vTx; varying vec3 vOp; varying vec3 vOn; varying vec3 vRn;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas; uniform float uReal; float rH = 0., rG = 0.; varying float vTx; varying vec3 vOp; varying vec3 vOn; varying vec3 vRn;')
       .replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 an = abs(vOn); vec2 u = an.x > an.y && an.x > an.z ? vOp.zy : (an.y > an.z ? vOp.xz : vOp.xy); float ti = floor(vTx + .5);
         vec2 f = (floor(fract(u * vec2(${dens.toFixed(3)}, -${dens.toFixed(3)})) * 32.) + .5) / 32.; vec3 tc = texture2D(uAtlas, (vec2(mod(ti, 4.), floor(ti / 4.)) + f) * .25).rgb * 2.;
-        diffuseColor.rgb *= mix(vec3(1.), tc, .72 - smoothstep(14., 55., length(vViewPosition)) * .55); }`);
+        diffuseColor.rgb *= mix(vec3(1.), tc, .72 - smoothstep(14., 55., length(vViewPosition)) * .55); if (uReal > 0.) { rH = dot(tc, vec3(.33)) * (ti == 0. || ti == 13. ? .35 : 1.); rG = ti == 5. ? 1. : ti == 10. ? .5 : ti == 1. || ti == 8. ? .22 : ti == 7. ? .3 : ti == 0. ? .35 : ti == 13. ? .25 : .08; } }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+ if (uReal > 0.) { float bk = uReal * (1. - smoothstep(9., 30., length(vViewPosition))); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec3 gr = sign(dt) * (dFdx(rH) * r1 + dFdy(rH) * r2) * .012; normal = normalize(mix(normal, normalize(abs(dt) * normal - gr + normal * 1e-9), bk)); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#if NUM_DIR_LIGHTS > 0
+ if (uReal > 0.) { vec3 vv = normalize(vViewPosition), hh = normalize(vv + directionalLights[0].direction); float sp = pow(max(dot(normal, hh), 0.), mix(14., 60., rG)) * rG; outgoingLight += reflectedLight.directDiffuse * sp * 2.6 + outgoingLight * pow(1. - max(dot(normal, vv), 0.), 4.) * rG * .5; }
+#endif
+#include <opaque_fragment>`);
     if (rim) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float rm = pow(1. - clamp(dot(normalize(vRn), normalize(vViewPosition)), 0., 1.), 2.4); outgoingLight += vec3(.45, .55, 1.) * step(.42, rm) * ${rim.toFixed(2)};\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `retro${dens}${rim}`;
@@ -133,37 +139,76 @@ const rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, minFil
 const post = {
   cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene: new THREE.Scene(),
   mat: new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, d: { value: rt.depthTexture }, res: { value: new THREE.Vector2() }, lens: { value: 0 }, hurt: { value: 0 }, time: { value: 0 }, focus: { value: 0 }, fade: { value: 0 }, nv: { value: 0 } },
+    depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, d: { value: rt.depthTexture }, res: { value: new THREE.Vector2() }, lens: { value: 0 }, hurt: { value: 0 }, time: { value: 0 }, focus: { value: 0 }, fade: { value: 0 }, nv: { value: 0 }, ao: { value: null }, bl: { value: null }, ry: { value: null }, rc: { value: new THREE.Color() } }, defines: { LOOK: 0, AO: 0, BLOOM: 0, RAYS: 0, AA: 0 },
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `varying vec2 v; uniform sampler2D t, d; uniform vec2 res; uniform float lens, hurt, time, focus, fade;
+    fragmentShader: `varying vec2 v; uniform sampler2D t, d, ao, bl, ry; uniform vec3 rc; uniform vec2 res; uniform float lens, hurt, time, focus, fade;
     float lin(vec2 p){ float z = texture2D(d, p).r; if (z < .0499) return z * 6.; z = (z - .05) / .95; float n = .08, f = 420.; return n * f / (f - z * (f - n)) + .4; }
     float bayer(vec2 p){ vec2 q = mod(floor(p), 4.); float a = mod(q.x + q.y * 2. , 4.); mat4 m = mat4(0.,12.,3.,15., 8.,4.,11.,7., 2.,14.,1.,13., 10.,6.,9.,5.); int i = int(q.x), j = int(q.y); return (m[i][j] + .5) / 16. - .5; }
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.98, 78.23)) + time) * 43758.5); }
     vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+    vec3 tm(vec3 c){ return c / (1. + max(c.r, max(c.g, c.b))); } vec3 un(vec3 c){ return c / max(1. - max(c.r, max(c.g, c.b)), .002); }
+    vec3 smoothEdge(vec2 p, vec2 px){ vec3 m = tm(texture2D(t, p).rgb); const vec3 w = vec3(.3, .59, .11); float a = dot(tm(texture2D(t, p + vec2(-.5) * px * 2.).rgb), w), b = dot(tm(texture2D(t, p + vec2(1., -1.) * px).rgb), w), c2 = dot(tm(texture2D(t, p + vec2(-1., 1.) * px).rgb), w), e = dot(tm(texture2D(t, p + px).rgb), w), l = dot(m, w), lo = min(l, min(min(a, b), min(c2, e))), hi = max(l, max(max(a, b), max(c2, e))); if (hi - lo < .05) return texture2D(t, p).rgb; vec2 dir = vec2(-((a + b) - (c2 + e)), (a + c2) - (b + e)); dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((a + b + c2 + e) * .03, .008)), -4., 4.) * px; vec3 A = .5 * (tm(texture2D(t, p + dir * -.1667).rgb) + tm(texture2D(t, p + dir * .1667).rgb)), B2 = A * .5 + .25 * (tm(texture2D(t, p - dir * .5).rgb) + tm(texture2D(t, p + dir * .5).rgb)); float lb = dot(B2, w); return un(lb < lo || lb > hi ? A : B2); }
     void main(){
       vec2 c = v - .5, p = v; float r = dot(c, c); if (lens > 0.) { p = .5 + c * (1. + lens * (r * .55 - .02)) / (1. + lens * .12); }
-      vec2 px = 1. / res; vec3 col = texture2D(t, p).rgb;
+      vec2 px = 1. / res;
+      #if AA
+      vec3 col = smoothEdge(p, px);
+      #else
+      vec3 col = texture2D(t, p).rgb;
+      #endif
       if (lens > 0.) { col.r = texture2D(t, p + c * r * .012 * lens).r; col.b = texture2D(t, p - c * r * .012 * lens).b; }
-      float z = lin(p), e = 0.; vec2 o[4]; o[0] = vec2(px.x, 0.); o[1] = vec2(-px.x, 0.); o[2] = vec2(0., px.y); o[3] = vec2(0., -px.y);
+      float z = lin(p), e = 0., W = LOOK == 3 ? max(1., floor(res.y / 420.)) * 1.6 : max(1., floor(res.y / 760.)); vec2 o[4]; o[0] = vec2(px.x, 0.) * W; o[1] = -o[0]; o[2] = vec2(0., px.y) * W; o[3] = -o[2];
+      #if AO
+      { vec2 q = px; float a = (texture2D(ao, p + q).r + texture2D(ao, p - q).r + texture2D(ao, p + vec2(q.x, -q.y)).r + texture2D(ao, p + vec2(-q.x, q.y)).r) * .25; col *= mix(vec3(.16, .13, .3) * (1. - a) + a, vec3(1.), smoothstep(2., 7., dot(col, vec3(.5)))); }
+      #endif
+      float ink = 0.;
+      #if LOOK == 0 || LOOK == 3
       for (int i = 0; i < 4; i++) { float q = lin(p + o[i]); e = max(e, (z - q) / max(q, .3)); }
-      float ink = smoothstep(.16, .3, e) * (1. - smoothstep(16., 50., z)) * .72;
-      col = aces(col * 1.12); float l = dot(col, vec3(.3, .59, .11)); col = mix(vec3(l), col, 1.3 - focus * .7); col = pow(col, vec3(1. / 2.2)); col = mix(col, vec3(.11, .07, .26), ink);
-      col = mix(col, vec3(.72, .1, .06) * (.4 + l), hurt * smoothstep(.12, .5, r)); col *= 1. - smoothstep(.2, .75, r) * (.2 + lens * .4);
+      ink = smoothstep(.16, .3, e) * (1. - smoothstep(16., 50., z)) * (LOOK == 3 ? .95 : .72);
+      #endif
+      #if BLOOM
+      col += texture2D(bl, p).rgb * (LOOK == 1 || LOOK == 2 ? .55 : .4);
+      #endif
+      #if RAYS
+      col += texture2D(ry, p).r * rc * (LOOK == 1 || LOOK == 2 ? .85 : .6);
+      #endif
+      col = aces(col * (LOOK == 1 ? 1.02 : LOOK == 5 ? 1.25 : 1.12)); float l = dot(col, vec3(.3, .59, .11));
+      float sat = LOOK == 0 ? 1.3 : LOOK == 1 ? .9 : LOOK == 2 ? .95 : LOOK == 3 ? 1.5 : LOOK == 4 ? .58 : 0.;
+      col = mix(vec3(l), col, sat - focus * .7 * min(sat, 1.)); col = pow(max(col, 0.), vec3(1. / 2.2)); l = dot(col, vec3(.3, .59, .11));
+      #if LOOK == 1
+      col = mix(col, col * col * (3. - 2. * col), .45); col *= mix(vec3(.95, .98, 1.06), vec3(1.05, 1.01, .94), smoothstep(.15, .75, l));
+      #elif LOOK == 2
+      col = mix(col, col * col * (3. - 2. * col), .6); col *= mix(vec3(.8, .98, 1.16), vec3(1.14, 1.02, .84), smoothstep(.12, .72, l)); col += (h(floor(v * res)) - .5) * .045;
+      #elif LOOK == 3
+      { vec2 g = fract(mat2(.707, -.707, .707, .707) * v * res / max(3., res.y / 190.)) - .5; float dot2 = smoothstep(.1, -.1, length(g) - (.62 - l) * .75); col = floor(col * 9. + .5) / 9.; col = mix(col, col * vec3(.66, .6, .82), dot2 * step(l, .6)); }
+      #elif LOOK == 4
+      col = mix(col, col * col * (3. - 2. * col), .35) * vec3(.94, 1.03, .96) + .02; col += (h(floor(v * res)) - .5) * .085; col *= .97 + .03 * sin(v.y * res.y * 1.6);
+      #elif LOOK == 5
+      col = vec3(smoothstep(.06, .9, l)); col += (h(floor(v * res)) - .5) * .09;
+      #endif
+      col = mix(col, vec3(.11, .07, .26) * (LOOK == 3 ? .4 : 1.), ink);
+      col = mix(col, vec3(.72, .1, .06) * (.4 + l), hurt * smoothstep(.12, .5, r)); col *= 1. - smoothstep(.2, .75, r) * ((LOOK == 2 || LOOK >= 4 ? .5 : .2) + lens * .4);
       if (lens > 0.) col += (h(floor(v * res)) - .5) * .05 * lens;
-      col += bayer(v * res) / 44.; col = floor(col * 44. + .5) / 44.; col = mix(col, vec3(.09, .06, .24), fade); gl_FragColor = vec4(col, 1.);
+      
+      #if LOOK == 0
+      col += bayer(v * res) / 44.; col = floor(col * 44. + .5) / 44.;
+      #else
+      col += bayer(v * res) / 255.;
+      #endif
+      col = mix(col, vec3(.09, .06, .24), fade); gl_FragColor = vec4(col, 1.);
     }`,
   }),
 };
 post.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post.mat));
 let pixelMode = 'normal', lensOn = false, perfMode = 'auto', pixScale = 2, slowK = 0, qual = 0, shTick = 0;
 // 0 everything on, 1 shadows redraw every third frame, 2 smaller shadows and bigger pixels, 3 no shadows, bigger pixels still
-function setQual(q) { q = clamp(q, 0, 3); if (perfMode === 'pretty') q = 0; if (perfMode === 'fast') q = Math.max(2, q); qual = q; slowK = q > 2 ? 2 : q > 1 ? 1 : 0; if (typeof moon !== 'undefined' && moon && !LOW) { const s = q > 1 ? 768 : 1536; if (moon.shadow.mapSize.x !== s) { moon.shadow.mapSize.set(s, s); moon.shadow.map?.dispose(); moon.shadow.map = null; } moon.shadow.intensity = q > 2 ? 0 : 1; } renderer.shadowMap.autoUpdate = q < 1; resize(); }
+function setQual(q) { q = clamp(q, 0, 3); if (perfMode === 'pretty') q = 0; if (perfMode === 'fast') q = Math.max(2, q); qual = q; slowK = (q > 2 ? 2 : q > 1 ? 1 : 0) + (q > 0 && pixelMode === 'full' ? 1 : 0); if (typeof moon !== 'undefined' && moon && !LOW) { const s = shadowSize(q); if (moon.shadow.mapSize.x !== s) { moon.shadow.mapSize.set(s, s); moon.shadow.map?.dispose(); moon.shadow.map = null; } moon.shadow.intensity = q > 2 ? 0 : 1; } renderer.shadowMap.autoUpdate = q < 1; resize(); }
 function resize() {
-  const w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1, want = LOW ? 200 : { chunky: 340, normal: 640, sharp: 1200 }[pixelMode] || 640; pixScale = Math.max(1, Math.round((h * dpr) / want)) + slowK;
-  const W = Math.max(2, Math.floor((w * dpr) / pixScale)), Hh = Math.max(2, Math.floor((h * dpr) / pixScale)); renderer.setPixelRatio(1); renderer.setSize(W, Hh, false); rt.setSize(W, Hh); post.mat.uniforms.res.value.set(W, Hh);
+  const w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1, want = LOW ? 200 : { chunky: 340, normal: 640, sharp: 1200, full: 9999 }[pixelMode] || 640; pixScale = Math.max(1, Math.round((h * dpr) / want)) + slowK;
+  const W = Math.max(2, Math.floor((w * dpr) / pixScale)), Hh = Math.max(2, Math.floor((h * dpr) / pixScale)); renderer.setPixelRatio(1); renderer.setSize(W, Hh, false); rt.setSize(W, Hh); gfxSize(W, Hh); pf.res = `${W} × ${Hh}`; post.mat.uniforms.res.value.set(W, Hh);
   camera.aspect = w / h; camera.updateProjectionMatrix(); vmCam.aspect = w / h; vmCam.updateProjectionMatrix();
 }
 function present(drawVm) {
-  const gl = renderer.getContext(); if (qual > 0 && qual < 3 && (shTick = (shTick + 1) % (qual > 1 ? 4 : 3)) === 0) renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(rt); renderer.clear(); gl.depthRange(0.05, 1); renderer.render(scene, camera); if (drawVm) { gl.depthRange(0, 0.0495); renderer.render(vmScene, vmCam); } gl.depthRange(0, 1);
+  const gl = renderer.getContext(); if (qual > 0 && qual < 3 && (shTick = (shTick + 1) % (qual > 1 ? 4 : 3)) === 0) renderer.shadowMap.needsUpdate = true; const K2 = moon && litK(), h0 = K2 && (hemiL ||= scene.children.find((o) => o.isHemisphereLight)), i0 = h0 && [h0.intensity, moon.intensity]; if (h0) { h0.intensity *= K2[0]; moon.intensity *= K2[1]; } renderer.setRenderTarget(rt); renderer.clear(); gl.depthRange(0.05, 1); renderer.render(scene, camera); if (h0) { h0.intensity = i0[0]; moon.intensity = i0[1]; } if (drawVm) { gl.depthRange(0, 0.0495); renderer.render(vmScene, vmCam); } gl.depthRange(0, 1); gfxDefs(); gfxPasses();
   renderer.setRenderTarget(null); renderer.render(post.scene, post.cam);
 }

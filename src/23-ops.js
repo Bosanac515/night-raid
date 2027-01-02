@@ -136,7 +136,7 @@ let skyKeep = null;
 function setSky(theme) {
   skyKeep ||= { bg: scene.background, hm: scene.children.find((o) => o.isHemisphereLight), mt: scene.children.filter((o) => o.isMesh && o.userData.keep), fog: scene.fog.color.getHexString(), fd: scene.fog.density };
   const t = theme && THEMES[theme], { hm, mt } = skyKeep;
-  skyBox.visible = !t; for (const m of mt) m.visible = !t; scene.background = t ? new THREE.Color(t.bg) : skyKeep.bg;
+  daySet(theme); skyBox.visible = !t; for (const m of mt) m.visible = !t; scene.background = t ? new THREE.Color(t.bg) : skyKeep.bg;
   scene.fog.color.set(t ? t.bg : '#' + skyKeep.fog); scene.fog.density = t ? t.fog : skyKeep.fd;
   hm.color.set(t ? t.hemi[0] : '#93a4ff'); hm.groundColor.set(t ? t.hemi[1] : '#8a6a4a'); hm.intensity = t ? t.hemi[2] : 1.75; moon.color.set(t ? t.sun[0] : '#dfe4ff'); moon.intensity = t ? t.sun[1] : 2.3;
 }
