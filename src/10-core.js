@@ -1,5 +1,5 @@
 // ===== Core helpers =====
-const VERSION = 7;
+const VERSION = 8;
 const Q = new URLSearchParams(location.search);
 const LOW = Q.has('low');
 const IN_ARTIFACT = !!window.claude?.use || /claudeusercontent|claude\.ai/.test(location.hostname);

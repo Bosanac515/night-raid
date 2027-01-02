@@ -297,6 +297,7 @@ class Char {
 const ACTLEN = { throw: 0.75, plate: 1.2, wake: 1.4 };
 // where a bullet hits a character, if it does
 function rayChar(o, d, c, max) {
+  if (c.ball) { let q = null; for (const [p, r] of c.ball) { _a.subVectors(p, o); const b = _a.dot(d); if (b < 0) continue; const s = _a.lengthSq() - b * b; if (s > r * r) continue; const t = b - Math.sqrt(r * r - s); if (t > 0 && t < max && (!q || t < q.t)) q = { t, head: false }; } return q; }
   let best = null; const sph = (p, r, head) => { _a.subVectors(p, o); const b = _a.dot(d); if (b < 0) return; const q = _a.lengthSq() - b * b; if (q > r * r) return; const t = b - Math.sqrt(r * r - q); if (t < max && (!best || t < best.t)) best = { t, head }; };
   sph(c.pts[H], 0.43 * (c.headK || 1), true); sph(_b.addVectors(c.pts[SL], c.pts[SR]).multiplyScalar(0.5).clone(), 0.32, false); sph(c.pts[PV], 0.32, false); sph(_b.lerpVectors(c.pts[PV], c.pts[LF], 0.6).clone(), 0.17, false); sph(_b.lerpVectors(c.pts[PV], c.pts[RF], 0.6).clone(), 0.17, false); return best;
 }
