@@ -11,7 +11,7 @@ function hqSigns() {
 }
 const row2 = (a, b, c = '') => { const d = el('div', 'r2 ' + c); d.append(el('b', '', a), el('span', '', b)); return d; };
 // the one thing worth doing next, always on the left of the screen
-function hqTip() { const l = Object.keys(HQ_ROOMS).filter((k) => roomNext(k)).sort((a, b) => roomNext(a) - roomNext(b)), k = l[0]; if (!k) return 'Every room is finished. Look at you'; const c = roomNext(k); return canPay(c) ? `You can upgrade the ${HQ_ROOMS[k].n.toLowerCase()} for ${money(c)}` : `Next upgrade: ${HQ_ROOMS[k].n.toLowerCase()}, ${money(c - prof.cash)} to go`; }
+function hqTip() { const w = [0, 1, 2].find((i) => storyKnown(HEISTS[CST.find((q) => HEISTS[q].own === i)]) && !boardOf(CST.find((q) => HEISTS[q].own === i)).n && topEra() >= HEISTS[CST.find((q) => HEISTS[q].own === i)].era); if (w !== undefined && ((game.T / 9) | 0) % 2) return `${MATES[w].n} has something on ${w === 2 ? 'her' : 'his'} mind. Go and talk`; const l = Object.keys(HQ_ROOMS).filter((k) => roomNext(k)).sort((a, b) => roomNext(a) - roomNext(b)), k = l[0]; if (!k) return 'Every room is finished. Look at you'; const c = roomNext(k); return canPay(c) ? `You can upgrade the ${HQ_ROOMS[k].n.toLowerCase()} for ${money(c)}` : `Next upgrade: ${HQ_ROOMS[k].n.toLowerCase()}, ${money(c - prof.cash)} to go`; }
 // see an upgrade before paying for it
 let hqPrev = ''; const roomsNow = () => (hqPrev ? { ...prof.hq.room, [hqPrev]: Math.min(3, prof.hq.room[hqPrev] + 1) } : prof.hq.room);
 function prevBtn(kind) { const on = hqPrev === kind, b = btn('alt' + (on ? ' on' : ''), () => { hqPrev = on ? '' : kind; sfx('page'); hqDress(); hqRedraw(); }, on ? 'Showing it after the upgrade. Click for now' : 'Show me the room after the upgrade'); return b; }

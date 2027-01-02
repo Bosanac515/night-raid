@@ -28,6 +28,7 @@ function jobPay(kind, id, win, stars, won) {
 // what a job can pay, from scraping through to doing it perfectly with every bag
 function payRange(o, diff = prof.diff, mates = 1) {
   if (!o || o.vs) return null; if (o.run) return runRange(o, diff, mates); if (o.qm) { const n = qmPay(o) * DIFF_PAY[diff] * (prof.fin?.[o.id] ? 0.15 : 1); return [n, n * 1.4]; } const e = ERA_PAY[eraKey(eraOfOp(o))] || 1, t = tired(o.id) * crewShare(mates), D2 = DIFF_PAY[diff]; if (o.setup) { const n = 2500 * e * D2; return [n, n + 1400 * e * D2]; }
+  if (o.heist && HEISTS[o.heist].own !== undefined) { const B = boardOf(o.heist), n = storyPay(o, diff, B.n) * tired(o.id); return [n, n + 3000 * e * D2]; }
   if (o.heist) { const B = boardOf(o.heist), cut = 1 - crewCut(B.crew) / 100, b = bagWorth(o.heist, diff), base = 40000 * e * D2; return [(base + b * 2) * t * cut, (base + b * HEISTS[o.heist].bags * (B.ap === 'quiet' ? 1.15 : 1)) * t * cut + 9000 * e * D2 * 2.2 * t]; }
   const k = o.boss ? 'boss' : o.war ? 'war' : o.wave ? 'wave' : 'raid', full = BASE_PAY[k] * e * D2 * tired(o.id) * (1 + (prof.pres | 0) * 0.05) * hqPay(); if (k !== 'raid') return [full * 0.74, full * 1.1]; const S = SCORES[o.id], bags = S ? SCK[S[0]].n * lootWorth(o.id, diff) * t : 0; return [full * 0.74, full * 1.1 + bags + 5200 * e * D2 * t];
 }

@@ -49,7 +49,7 @@ const shopToday = () => { const day = (Date.now() / 864e5) | 0, rng = seeded(day
 function tryOn(id) { const it = ITEMS[id], k = wearKey[it.k]; if (!k || !LK.buy) { setLineup(soloRoster()); return; } const r = soloRoster(); r[0] = { ...r[0], look: { ...prof.look, [k]: it[k], ...(k === 'hat' ? { hide: { ...prof.look.hide, helm: 1 } } : {}) } }; setLineup(r); }
 // ---- cases
 const ODDS = { std: [50, 28, 14, 6, 1.6, 0.4], gold: [22, 30, 26, 14, 6, 2] };
-const poolOf = (r) => Object.values(ITEMS).filter((q) => q.r === r && !q.pres);
+const poolOf = (r) => Object.values(ITEMS).filter((q) => q.r === r && !q.pres && !q.story);
 function rollItem(k) { let x = Math.random() * 100, r = 0; for (const [i, w] of ODDS[k].entries()) { if (x < w) { r = i; break; } x -= w; } const l = poolOf(r), fresh = l.filter((q) => !has(q.id)); return pick(fresh.length && Math.random() < 0.6 ? fresh : l).id; }
 function winCase(win) { const d = opDef(game.opId), k = win && (d?.boss || (d?.wave && game.fl.wn > 9) || (d?.heist && !d.setup) || game.diff > 1 || Math.random() < 0.25) ? 'gold' : 'std'; prof.cases[k]++; saveProf(); return k; }
 function openCase(k) {

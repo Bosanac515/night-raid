@@ -17,9 +17,10 @@ const cleanCar = (c) => ({ eng: num(c?.eng, 3), arm: num(c?.arm, 3), tir: num(c?
 const cleanCars = (c) => ({ jeep: cleanCar(c?.jeep), bike: cleanCar(c?.bike), truck: cleanCar(c?.truck) });
 { const H = hq0(), q = prof.hq || {}; for (const k in H.room) H.room[k] = num(q.room?.[k], 3); H.crew.forEach((c, i) => { for (const k in c) c[k] = num(q.crew?.[i]?.[k], 5); }); H.car = cleanCars(q.car); prof.hq = H; }
 const roomLv = (k) => prof.hq.room[k] | 0;
-const hqOff = () => 1 - 0.05 * roomLv('shop'), hqPay = () => 1 + 0.02 * roomLv('vault'), hqXp = () => 1 + 0.04 * roomLv('range');
+const hqOff = () => 1 - 0.05 * roomLv('shop'), hqPay = () => 1 + 0.02 * roomLv('vault') + 0.01 * (prof.pal?.rec?.length || 0), hqXp = () => 1 + 0.04 * roomLv('range');
 // a teammate's training. They belong to whoever runs the mission
-const crewLv = (p, k) => (p?.bot && !game.vs ? prof.hq.crew[MATES.findIndex((m) => m.n === p.name)]?.[k] | 0 : 0), crewSum = (i) => Object.values(prof.hq.crew[i]).reduce((a, b) => a + b, 0);
+const crewLv = (p, k) => { if (!p?.bot || game.vs) return 0; const i = MATES.findIndex((m) => m.n === p.name); return i < 0 ? 0 : (prof.hq.crew[i][k] | 0) + palLv(i); }; const crewSum = (i) => Object.values(prof.hq.crew[i]).reduce((a, b) => a + b, 0);
 const CREW_RANK = [[0, 'Useless'], [4, 'Willing'], [9, 'Handy'], [15, 'Professional'], [21, 'Terrifying'], [25, 'Legend']], crewRank = (i) => CREW_RANK.reduce((a, r) => (crewSum(i) >= r[0] ? r : a))[1];
 // the vehicles of whoever runs the mission, for everybody in it
 let carMods = prof.hq.car; const carK = (k) => { const m = carMods[k] || cleanCar(), K = CARS[k]; return { ...K, v: K.v * (1 + m.eng * 0.09), a: K.a * (1 + m.eng * 0.16), turn: K.turn * (1 + m.tir * 0.07), wet: 0.45 + m.tir * 0.15, arm: 1 - m.arm * 0.14, mg: m.gun && k !== 'bike' ? 1 : 0, seats: m.seat && k === 'jeep' ? [...K.seats, [-0.5, 1.02, 2.05], [0.5, 1.02, 2.05]] : m.seat && k === 'truck' ? [...K.seats, [-0.6, 1.2, 2.1], [0.6, 1.2, 2.1]] : K.seats, mod: m }; };
+const ERRAND_IDS = ['boom3', 'hats', 'bird', 'pan3', 'rev1', 'hid2', 'ghost', 'sync2', 'hand5'];

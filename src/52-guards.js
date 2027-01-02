@@ -72,7 +72,7 @@ function directorStep(dt) {
 
 function guardStep(g, dt) {
   if (game.truce && !g.ko) { g.act = 'clap'; stand(g, dt); const p = nearestPlayer(g.pos); if (p) g.yaw = dampAng(g.yaw, yawTo(g.pos, p.pos), 4, dt); return; }
-  if (g.ko) { g.koT += dt; return; } if (g.type === 'civ') return civStep(g, dt); if (g.type[0] === 'z') return zedStep(g, dt); if (g.state === 'held') { heldStep(g, dt); return; } if (dazeStep(g, dt)) { stand(g, dt); return; } g.seenT += dt; g.stateT += dt; g.mood = Math.max(0, g.mood - dt);
+  if (g.ko) { g.koT += dt; return; } if (g.type === 'civ') return civStep(g, dt); if (g.type[0] === 'z') return zedStep(g, dt); if (g.state === 'held') { heldStep(g, dt); return; } if (g.plan.big !== 'vic' && dazeStep(g, dt)) { stand(g, dt); return; } if (g.plan.big) { g.seenT += dt; g.stateT += dt; if (bigStep(g, dt)) return; return fightStep(g, dt); } g.seenT += dt; g.stateT += dt; g.mood = Math.max(0, g.mood - dt);
   if ((g.senseT -= dt) <= 0 && g.state !== 'nap') {
     const st = 0.12; g.senseT = st; let best = null, bv = 0; for (const p of players.values()) if (!p.down && !p.aboard) { const v = sight(g, p) * (busy(g) && p.id === g.target ? 1.25 : 1); if (v > bv) { bv = v; best = p; } }
     if (best) {
@@ -127,7 +127,7 @@ function fightStep(g, dt) {
   if (g.seenT > (tower ? 9 : 7 + D().search * 4)) { if (tower) { setState(g, 'routine'); g.mood = 40; return; } startSearch(g, g.lastSeen); return; }
   if (vis) { g.yaw = dampAng(g.yaw, yawTo(g.pos, p.pos), 11, dt); g.pitch = Math.atan2(p.pos.y - g.pos.y, d2(g.pos, p.pos)); } else g.pitch = damp(g.pitch, 0, 5, dt);
   if (tower) { if (!vis) g.yaw = dampAng(g.yaw, yawTo(g.pos, g.lastSeen), 5, dt); g.crouch = false; shoot(g, p, d, vis, dt); return; }
-  if (vis && d < 1.8 && !heavy) { stand(g, dt); if ((g.sideT -= dt) < 0) { g.sideT = 1.5; g.char.swing = 1; const v = V().subVectors(p.pos, g.pos).setY(0).normalize(); cast({ t: 'plate', k: 'p', i: p.id, b: 0, z: 0, f: arr(v.clone().multiplyScalar(2)) }); hurtPlayer(p, 22 * D().dmg, g.pos); } return; }
+  if (vis && d < 1.8 && !heavy) { stand(g, dt); if ((g.sideT -= dt) < 0) { g.sideT = 1.5; g.char.swing = 1; const v = V().subVectors(p.pos, g.pos).setY(0).normalize(); cast({ t: 'plate', k: 'p', i: p.id, b: 0, z: 0, f: arr(v.clone().multiplyScalar(2)) }); p.lastG = g.id; p.lastGT = game.T; hurtPlayer(p, 22 * D().dmg, g.pos); } return; }
   if (heavy) { if (vis && d < 2.3 && (g.sideT -= dt) < 0) { g.sideT = 2.2; g.char.swing = 1; const v = V().subVectors(p.pos, g.pos).setY(0).normalize(); cast({ t: 'knock', k: 'p', i: p.id, v: arr(v.multiplyScalar(8).setY(5)), n: 'clang' }); hurtPlayer(p, 38 * D().dmg, g.pos); return; } if (d > (g.rageT > 0 ? 1.6 : 7) || !vis) walkTo(g, vis ? p.pos.x : g.lastSeen.x, vis ? p.pos.z : g.lastSeen.z, g.rageT > 0 ? 4.4 : 1.9, dt); else stand(g, dt); if (vis) g.yaw = dampAng(g.yaw, yawTo(g.pos, p.pos), 11, dt); shoot(g, p, d, vis, dt); return; }
   if (wave && p && ((!vis && d > 8) || (g.stateT > 28 && d > 10 && g.stateT % 3 < 1.8))) { g.crouch = false; g.cov = null; walkTo(g, p.pos.x, p.pos.z, 3.5, dt); return; }
   // cover shooting: run to cover, pop up, fire, duck, move
@@ -142,5 +142,5 @@ function shoot(g, p, d, vis, dt, k = 1) {
   const a = V(-Math.sin(g.yaw), 0, -Math.cos(g.yaw)).multiplyScalar(0.9).add(g.pos); a.y += g.crouch ? 0.75 : 1; const b = V(p.pos.x, p.pos.y + (p.crouch ? 0.55 : 0.85), p.pos.z); let c = clamp(0.6 - d * 0.0125 - p.speed * 0.036 - (p.crouch ? 0.1 : 0), 0.05, 0.6) * D().acc * k; if (g.type === 'sniper') c = clamp(0.75 - p.speed * 0.06, 0.15, 0.8) * D().acc; if (g.type === 'heavy') c *= 0.7; if (g.seenT > 0.2) c *= 0.5; if (g.stateT < 2) c *= 0.55; if (!canSee(a, b)) c = 0; if (p.rag) c *= 0.3;
   const hit = Math.random() < c; if (!hit) b.add(V(rand(-1.2, 1.2), rand(-0.6, 1), rand(-1.2, 1.2))); cast({ t: 'shot', k: 'g', i: g.id, a: arr(a), b: arr(b), to: hit ? p.id : 0, w: foeGun(g.type).w }); if (!hit) return;
   if (p.sh > 0 && !p.rag && (p.shUp ? 1 : -1) * Math.cos(angDiff(p.yaw, yawTo(p.pos, g.pos))) > 0.3) { const n = dmg * D().dmg; p.sh = Math.max(0, p.sh - n); p.stats.block += n; cast({ t: 'shield', i: p.id, v: Math.round(p.sh), h: 1 }); return; }
-  if (p.wp === 'mel' && p.load.mel === 'pan' && Math.cos(angDiff(p.yaw, yawTo(p.pos, g.pos))) > 0.55 && Math.random() < 0.65 && !p.rag) { cast({ t: 'fx', n: 'clang', p: arr(b) }); cast({ t: 'word', p: arr(b), s: 'CLANG!' }); award(p, 'PAN BLOCK', 15); } else hurtPlayer(p, dmg * rand(0.85, 1.2) * D().dmg, g.pos);
+  if (p.wp === 'mel' && p.load.mel === 'pan' && Math.cos(angDiff(p.yaw, yawTo(p.pos, g.pos))) > 0.55 && Math.random() < 0.65 && !p.rag) { cast({ t: 'fx', n: 'clang', p: arr(b) }); cast({ t: 'word', p: arr(b), s: 'CLANG!' }); award(p, 'PAN BLOCK', 15); } else { p.lastG = g.id; p.lastGT = game.T; hurtPlayer(p, dmg * rand(0.85, 1.2) * D().dmg * (g.nem ? 1.15 : 1), g.pos); }
 }
