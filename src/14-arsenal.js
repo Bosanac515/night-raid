@@ -16,6 +16,10 @@ const MORE_GUNS = {
   p90: gunRow('P90', 'smg', 'smg', 30, 1989, 'Fifty rounds in a lunch tray on top.', [50, 200, 0.067, 23, 1.8, 28, 0.03, 0.006, 0.0085, 0.0055, 0.2, 38, 1.06, 2.3, 2.9], 'mag', 57, { auto: true }),
   zipper: gunRow('Zipper', 'smg', 'smg', 37, 2011, 'So fast it sounds like one long rude noise.', [25, 200, 0.05, 25, 1.7, 20, 0.031, 0.0065, 0.0085, 0.0065, 0.18, 38, 1.07, 1.6, 2.1], 'mag', 58, { auto: true }),
   // shotguns
+  // before anything else: only found in the Old Ledgers
+  musket: gunRow('Musket', 'rifle', 'snipe', 1, 1718, 'One shot. Make it a good one.', [1, 30, 0.5, 190, 1.8, 46, 0.05, 0.004, 0.07, 0.02, 0.32, 58, 0.97, 2.1, 2.1], 'shell', 52, { op: 1, old: 1, np: ['muzzle', 'barrel', 'mag', 'stock', 'under', 'ammo', 'sight'] }),
+  flint: gunRow('Belt of Pistols', 'pistol', 'pist', 1, 1718, 'Four pistols. Fire one, drop it, grab the next.', [4, 24, 0.42, 78, 1.9, 16, 0.034, 0.006, 0.05, 0.016, 0.17, 46, 1.05, 2.5, 2.5], 'mag', 58, { op: 1, old: 1, np: ['muzzle', 'barrel', 'mag', 'stock', 'under', 'ammo', 'sight'] }),
+  blunder: gunRow('Blunderbuss', 'shotgun', 'shot', 1, 1718, 'Loaded with whatever was on the table.', [2, 26, 0.5, 19, 1.3, 8, 0.08, 0.06, 0.08, 0.02, 0.26, 56, 1, 2.3, 2.3], 'shell', 62, { op: 1, old: 1, pellets: 12, np: ['muzzle', 'barrel', 'mag', 'stock', 'under', 'ammo', 'sight'] }),
   double: gunRow('Double Barrel', 'shotgun', 'shot', 8, 1945, 'Two shots. There is never a third question.', [2, 30, 0.22, 20, 1.3, 8, 0.07, 0.05, 0.07, 0.018, 0.24, 52, 1.02, 2, 2], 'mag', 62, { pellets: 11, np: ['mag'] }),
   spas: gunRow('Riot Twelve', 'shotgun', 'shot', 22, 1989, 'Folds up small. Opens doors large.', [8, 32, 0.5, 18, 1.4, 11, 0.058, 0.04, 0.05, 0.014, 0.28, 50, 0.96, 0.52, 0.52], 'shell', 62, { pellets: 9 }),
   auto12: gunRow('Auto Twelve', 'shotgun', 'shot', 43, 2011, 'A shotgun that forgot how to stop.', [12, 48, 0.2, 11, 1.3, 9, 0.066, 0.05, 0.036, 0.014, 0.31, 52, 0.91, 2.6, 3.2], 'mag', 62, { pellets: 9, auto: true }),
@@ -53,6 +57,7 @@ const MORE_MELEE = {
   crowbar: melRow('Crowbar', 16, 1968, 1100, 'Opens crates and conversations.', 6, 4, 2.6, 0.42, 5, {}),
   kukri: melRow('Kukri', 20, 1989, 1400, 'Bent on purpose.', 4.4, 3, 2.5, 0.34, 2, { cut: 1 }),
   riotsh: melRow('Riot Shield', 22, 1989, 2600, 'Start every fight behind a door of your own.', 7.5, 4, 2.3, 0.55, 8, { shield: 1, mob: 1.02 }),
+  cutlass: melRow('Cutlass', 1, 1718, 0, 'Wide, curved and in a hurry.', 7, 3.6, 2.8, 0.44, 2, { op: 1, old: 1, cut: 1 }),
   katana: melRow('Katana', 25, 1989, 3000, 'Whisper quiet and a very long reach.', 5, 3.2, 3.2, 0.42, 1, { cut: 1, mob: 1.16 }),
   popknife: melRow('Ballistic Knife', 29, 1989, 2800, 'Right click: the blade leaves. Two spares.', 3, 2, 2.3, 0.34, 1, { cut: 1, pop: 3 }),
   sledge: melRow('Sledgehammer', 34, 2011, 2200, 'Slow. Then suddenly very fast.', 13, 7.5, 2.9, 0.78, 10, { mob: 1.05 }),
@@ -150,6 +155,7 @@ const meleeShape = (k, H) => {
   else if (k === 'bat') { hilt(0.1, -0.06, '#2b2f45', 0.024); B.t(TX.wood).cyl(0, 0, -0.4, 0.05, 0.022, 0.7, '#e8b06a', { rx: -Math.PI / 2, seg: 10 }).ball(0, 0, -0.75, 0.05, '#e8b06a').t(TX.stripe).cyl(0, 0, -0.5, 0.0445, 0.043, 0.06, '#ff4a3d', { rx: -Math.PI / 2, seg: 10 }); }
   else if (k === 'crowbar') { B.t(TX.metal).cyl(0, 0, -0.22, 0.018, 0.018, 0.62, '#ff4a3d', { rx: Math.PI / 2, seg: 7 }); at(B, slab([[-0.53, 0.02], [-0.57, 0.015], [-0.6, -0.05], [-0.56, -0.12], [-0.53, -0.11], [-0.56, -0.05]], 0.034, { r: 0.01 }), '#ff4a3d'); blade([[0.09, 0.016], [0.16, 0.03], [0.17, 0.015], [0.09, -0.016]], 0.04, '#aab4c6'); }
   else if (k === 'kukri') { hilt(0.1, -0.06, '#4a2a1a', 0.025); blade([[-0.06, -0.024], [-0.06, 0.03], [-0.2, 0.05], [-0.42, -0.02], [-0.47, -0.08, 0.004], [-0.34, -0.1, 0.03], [-0.2, -0.03]]); }
+  else if (k === 'cutlass') { B.t(TX.leather).cyl(0, 0, 0, 0.022, 0.024, 0.24, '#4a2a1c', { rx: Math.PI / 2, seg: 8 }).t(TX.metal).add(new THREE.TorusGeometry(0.075, 0.014, 5, 10, Math.PI), '#ffc21a', mat4(0, -0.01, -0.02, { ry: Math.PI / 2, rx: Math.PI / 2 })).cyl(0, 0, -0.14, 0.062, 0.05, 0.02, '#ffc21a', { rx: Math.PI / 2, seg: 10 }); blade([[-0.15, -0.03], [-0.15, 0.018], [-0.5, 0.03], [-0.82, 0.085], [-0.72, 0.008], [-0.5, -0.04]]); }
   else if (k === 'katana') { for (let i = 0; i < 6; i++) B.t(TX.cloth).cyl(0, 0, 0.1 - i * 0.045, 0.024, 0.024, 0.04, i % 2 ? '#f0e6c8' : '#2b2f45', { rx: Math.PI / 2, seg: 8 }); B.t(TX.metal).cyl(0, 0, -0.165, 0.06, 0.06, 0.016, BRASS, { rx: Math.PI / 2, seg: 10 }); blade([[-0.17, -0.02], [-0.17, 0.02], [-0.5, 0.032], [-0.86, 0.07], [-0.9, 0.05, 0.002], [-0.5, -0.008]], 0.012); }
   else if (k === 'sledge') { B.t(TX.wood).cyl(0, 0, -0.26, 0.024, 0.028, 0.8, W, { rx: Math.PI / 2, seg: 8 }); B.t(TX.metal).box(0, 0, -0.64, 0.11, 0.3, 0.12, '#59658c').box(0, 0.15, -0.64, 0.12, 0.03, 0.13, '#8a94b8').box(0, -0.15, -0.64, 0.12, 0.03, 0.13, '#8a94b8'); }
   else if (k === 'sticks') { for (const s of [0, 1]) { const x = s ? -0.3 : 0; B.t(TX.leather).cyl(x, 0, 0.02, 0.024, 0.024, 0.16, '#2b2f45', { rx: Math.PI / 2, seg: 8 }).t(TX.metal).cyl(x, 0, -0.26, 0.02, 0.02, 0.4, '#59658c', { rx: Math.PI / 2, seg: 8 }).t(TX.flat).ball(x, 0, -0.47, 0.03, '#5fe8ff', { jit: 0 }); for (let i = 0; i < 3; i++) B.cyl(x, 0, -0.3 - i * 0.05, 0.025, 0.025, 0.014, '#5fe8ff', { rx: Math.PI / 2, seg: 8, jit: 0 }); } }

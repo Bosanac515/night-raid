@@ -65,6 +65,7 @@ const prepChoose = (id, k, v) => { (prof.prep ||= {})[id] = { ...prepSaved(id), 
 const cleanPrep = (A, p) => { const s = opSpots(A), pick2 = (list, v) => list.find((e) => e.id === v) || list[0]; return { in: pick2(s.ins, p?.in).id, out: pick2(s.outs, p?.out).id, kit: pick2(OP_KITS, p?.kit).id }; };
 // after a win: note what was pulled off, and say what that opened
 function opEarn(id, M) {
+  if (isOld(opDef(id))) return null;
   const o = OPS.find((q) => q.id === id), before = mastery(id), got = featsDone(id), O = game.op; got.done = 1; if (!M.spotted) got.ghost = 1; if (opHasExtra(o) ? O && O.obj.every((q, i) => !q.opt || opDone(i)) : !M.downs) got.extra = 1; if (game.prep && game.prep.out !== 'main') got.alt = 1; if (!M.shots) got.quiet = 1;
   (prof.mast ||= {})[id] = got; const after = mastery(id); if (after <= before) return null;
   const s = O ? opSpots(opArena(id)) : null, opened = s ? [...s.ins, ...s.outs, ...OP_KITS].filter((q) => q.need > before && q.need <= after).map((q) => q.n) : [];

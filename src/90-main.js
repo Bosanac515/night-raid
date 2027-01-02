@@ -2,7 +2,7 @@
 const _ce0 = performance.now(); campExtras(); if (Q.has('debug')) window.ceT = performance.now() - _ce0;
 let menuTm2 = 0, grT = 0, upHold = 12, triedUp = false, lastT = 0, fpsA = 60, fpsT = 0, menuTm = 0;
 function simStep(dt) {
-  if (game.phase !== 'brief') game.T += dt; else if (!isHost()) game.briefT += dt; vehicleStep(dt); carStep(dt); evStep(dt); homeStep(dt); dogStep(dt); huntStep(dt); warStep(dt); lootStep(dt); cashStep(dt); pingStep(dt); heistStep(dt); bigDraw(dt); wreckStep(dt); nemStep(); actStep(dt); dynStep(dt); plantStep(dt); dropStep(dt); if (game.phase === 'play' && me) localStep(dt);
+  if (game.phase !== 'brief') game.T += dt; else if (!isHost()) game.briefT += dt; vehicleStep(dt); carStep(dt); evStep(dt); homeStep(dt); dogStep(dt); huntStep(dt); warStep(dt); lootStep(dt); cashStep(dt); pingStep(dt); heistStep(dt); bigDraw(dt); wreckStep(dt); scrollStep(dt); nemStep(); actStep(dt); dynStep(dt); plantStep(dt); dropStep(dt); if (game.phase === 'play' && me) localStep(dt);
   if (isHost()) hostStep(dt); if (!game.on) return; if (me) { bodiesStep(dt); lightStep(dt); } netStep(dt);
 }
 function frame(now) { requestAnimationFrame(frame); const raw = Math.min(0.25, (now - lastT) / 1000 || 0.016); lastT = now; draw(Math.min(raw, 0.05), raw); }

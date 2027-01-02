@@ -15,13 +15,14 @@ for (const W of Object.values(WEAPONS)) { const k = ERA_Y.indexOf(W.era); if (k 
 const eraOk = (w, y) => (WEAPONS[w].era || 1945) <= y;
 // your own pick for a year: what you carry if it existed, otherwise the best thing of the same kind you have opened
 function eraPick(load, y) {
+  if (y < 1945) return eraLoad(load, y);
   const l = cleanLoad(JSON.parse(JSON.stringify(load))), issue = ERA_KIT[y];
   for (const s of ['pri', 'sec']) { const W = WEAPONS[l[s].w]; if (eraOk(l[s].w, y)) continue; const c = Object.entries(WEAPONS).filter(([id, w]) => !w.op && w.slot === W.slot && eraOk(id, y) && open(w)).sort((a, b) => (b[1].type === W.type) - (a[1].type === W.type) || b[1].era - a[1].era || b[1].lvl - a[1].lvl)[0]; const id = c && (c[1].type === W.type || c[1].era === y) ? c[0] : issue[s === 'pri' || W.slot === 'pri' ? 0 : 1]; l[s] = usable({ w: id, p: prof.mem?.[id] || defParts() }, s); if (WEAPONS[l[s].w].slot !== W.slot || l[s].w !== id) l[s] = { w: id, p: defParts() }; }
   return eraLoad(l, y);
 }
 // the rule itself, applied on every screen: nothing newer than the year gets through
 function eraLoad(load, y) {
-  const l = cleanLoad(load), issue = ERA_KIT[y]; for (const [s, i] of [['pri', 0], ['sec', 1]]) { if (!eraOk(l[s].w, y)) l[s] = { w: issue[WEAPONS[l[s].w].slot === 'pri' && s === 'sec' ? 1 : i], p: defParts() }; else for (const [k] of SLOTS) if (partEra(k, l[s].p[k]) > y) l[s].p[k] = defParts()[k]; }
+  const l = cleanLoad(load), issue = ERA_KIT[y]; if (y < 1945) return { ...l, pri: { w: issue[0], p: defParts() }, sec: { w: issue[1], p: defParts() }, mel: issue[3], leth: 'dynamite', tact: 'can' }; for (const [s, i] of [['pri', 0], ['sec', 1]]) { if (!eraOk(l[s].w, y)) l[s] = { w: issue[WEAPONS[l[s].w].slot === 'pri' && s === 'sec' ? 1 : i], p: defParts() }; else for (const [k] of SLOTS) if (partEra(k, l[s].p[k]) > y) l[s].p[k] = defParts()[k]; }
   if (!eraOk(l.mel, y)) l.mel = 'pan'; if (gearEra(l.leth) > y) l.leth = 'dynamite'; if (gearEra(l.tact) > y) l.tact = 'can'; return l;
 }
 const eraOfOp = (o) => o?.era || 1945;
