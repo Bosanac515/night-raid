@@ -2,7 +2,7 @@
 // the loading screen: show how far along we are, then let the browser draw it
 const loadStep = (p, s) => { window.__load?.(p, s); return new Promise((r) => { let d = 0; const f = () => d++ || setTimeout(r); requestAnimationFrame(f); setTimeout(f, 60); }); };
 await loadStep(0.64, 'Mixing the paint');
-const VERSION = 14;
+const VERSION = 15;
 const Q = new URLSearchParams(location.search);
 const LOW = Q.has('low');
 const IN_ARTIFACT = !!window.claude?.use || /claudeusercontent|claude\.ai/.test(location.hostname);
@@ -139,9 +139,9 @@ const rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, minFil
 const post = {
   cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene: new THREE.Scene(),
   mat: new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, d: { value: rt.depthTexture }, res: { value: new THREE.Vector2() }, lens: { value: 0 }, hurt: { value: 0 }, time: { value: 0 }, focus: { value: 0 }, fade: { value: 0 }, nv: { value: 0 }, wet: { value: 0 }, dim: { value: 1 }, film: { value: 0 }, ao: { value: null }, bl: { value: null }, ry: { value: null }, rc: { value: new THREE.Color() } }, defines: { LOOK: 0, AO: 0, BLOOM: 0, RAYS: 0, AA: 0 },
+    depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, d: { value: rt.depthTexture }, res: { value: new THREE.Vector2() }, lens: { value: 0 }, hurt: { value: 0 }, time: { value: 0 }, focus: { value: 0 }, fade: { value: 0 }, nv: { value: 0 }, wet: { value: 0 }, dim: { value: 1 }, film: { value: 0 }, gr: { value: new THREE.Vector4(1, 1, 1, 1) }, ao: { value: null }, bl: { value: null }, ry: { value: null }, rc: { value: new THREE.Color() } }, defines: { LOOK: 0, AO: 0, BLOOM: 0, RAYS: 0, AA: 0 },
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `varying vec2 v; uniform sampler2D t, d, ao, bl, ry; uniform vec3 rc; uniform vec2 res; uniform float lens, hurt, time, focus, fade, nv, wet, dim, film;
+    fragmentShader: `varying vec2 v; uniform sampler2D t, d, ao, bl, ry; uniform vec3 rc; uniform vec4 gr; uniform vec2 res; uniform float lens, hurt, time, focus, fade, nv, wet, dim, film;
     float lin(vec2 p){ float z = texture2D(d, p).r; if (z < .0499) return z * 6.; z = (z - .05) / .95; float n = .08, f = 420.; return n * f / (f - z * (f - n)) + .4; }
     float bayer(vec2 p){ vec2 q = mod(floor(p), 4.); float a = mod(q.x + q.y * 2. , 4.); mat4 m = mat4(0.,12.,3.,15., 8.,4.,11.,7., 2.,14.,1.,13., 10.,6.,9.,5.); int i = int(q.x), j = int(q.y); return (m[i][j] + .5) / 16. - .5; }
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.98, 78.23)) + time) * 43758.5); }
@@ -178,7 +178,7 @@ const post = {
       if (nv > 0.) { float g = dot(col, vec3(.35, .55, .2)); g = g * 2.7 / dim / (g * 2.3 / dim + .6); vec2 q = c * vec2(res.x / res.y, 1.); float ring = smoothstep(.62, .53, length(q)); vec3 n2 = vec3(.1, 1., .32) * (g + .03) * (.9 + .1 * sin(v.y * res.y * 1.4)) + (h(floor(v * res * .5)) - .5) * .1; col = mix(col, n2 * mix(.05, 1., ring) * 1.25, nv); }
       col = aces(col * (LOOK == 1 ? 1.02 : LOOK == 5 ? 1.25 : 1.12)); float l = dot(col, vec3(.3, .59, .11));
       float sat = LOOK == 0 ? 1.3 : LOOK == 1 ? .9 : LOOK == 2 ? .95 : LOOK == 3 ? 1.5 : LOOK == 4 ? .58 : 0.;
-      col = mix(vec3(l), col, sat - focus * .7 * min(sat, 1.)); col = pow(max(col, 0.), vec3(1. / 2.2)); l = dot(col, vec3(.3, .59, .11));
+      col = mix(vec3(l), col, sat - focus * .7 * min(sat, 1.)); col = pow(max(col, 0.), vec3(1. / 2.2)); l = dot(col, vec3(.3, .59, .11)); col = mix(vec3(l), col, gr.a) * gr.rgb; l = dot(col, vec3(.3, .59, .11));
       if (film > 0.) { vec3 f = mix(vec3(l), col, .84); f = mix(f, f * f * (3. - 2. * f), .4) * mix(vec3(.9, .99, 1.08), vec3(1.08, 1.01, .92), smoothstep(.15, .75, l)); f *= 1. - r * .75; f += (h(floor(v * res * .5)) - .5) * .03; col = mix(col, f, film); l = dot(col, vec3(.3, .59, .11)); }
       #if LOOK == 1
       col = mix(col, col * col * (3. - 2. * col), .45); col *= mix(vec3(.95, .98, 1.06), vec3(1.05, 1.01, .94), smoothstep(.15, .75, l));
