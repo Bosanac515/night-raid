@@ -1,6 +1,6 @@
 {
-  "name": "night-raid",
-  "version": "4.1.0",
+  "name": "off-the-books",
+  "version": "5.0.0",
   "private": true,
   "scripts": {
     "build": "python3 build.py",
@@ -8,6 +8,8 @@
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
-    "wrangler": "^4.177.0"
+    "wrangler": "^4.177.0",
+    "three": "0.187.0",
+    "esbuild": "^0.25.0"
   }
 }

@@ -1,0 +1,11 @@
+<script>
+(async () => {
+  const $ = (i) => document.getElementById(i), bar = $('ldB').firstChild, tips = ['Guards talk to each other. Talk less than they do.', 'A knocked out guard keeps his wallet. You do not have to let him.', 'Aim, then Q or E leans you round a corner. On a controller, click a stick.', 'Loud is a plan. It is not a good plan, but it is a plan.', 'Hand your bag to a teammate if your arms are full.', 'Big Steve has never read a map. Do not give him the map.', 'The truck leaves when you tell it to. Count your friends first.', 'Reload behind something. Anything. Even Doug.', 'Zombies do not take bribes. Everyone else does.', 'Press Y to admire your gun. Do not do it in front of a tank.'];
+  let n = (Math.random() * tips.length) | 0; const tip = () => { const t = $('ldT'); if (!t) return clearInterval(tm); t.textContent = tips[n++ % tips.length]; }, tm = setInterval(tip, 3800); tip();
+  window.__load = (p, s, t) => { if (!$('load')) return; bar.style.transform = `scaleX(${Math.max(.03, p)})`; if (s) $('ldS').textContent = s; if (t) { clearInterval(tm); $('ldT').textContent = t; } };
+  try {
+    const r = await fetch('GAME_FILE'); if (!r.ok) throw new Error('download ' + r.status); const rd = r.body.getReader(); let got = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; __load(Math.min(.6, got / GAME_SIZE * .6)); }
+    __load(.62, 'Unpacking'); await import(new URL('GAME_FILE', document.baseURI));
+  } catch (e) { console.error(e); if (!/3D graphics/.test($('ldS')?.textContent || '')) __load(1, 'Could not load the game', 'Check your internet connection, then refresh the page.'); }
+})();
+</script>

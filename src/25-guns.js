@@ -1,3 +1,4 @@
+await loadStep(0.84, 'Counting bullets');
 // ===== Gun models: chunky cartoon guns cut from solid rounded shapes, so every part grows out of the next one =====
 // Barrel points to -Z and the sight line is always y = 0.1, so aiming lines up on every gun. Outlines are drawn from the side as [z, y].
 const gunCache = {}, _side = new THREE.Matrix4().makeBasis(V(0, 0, 1), V(0, 1, 0), V(-1, 0, 0));

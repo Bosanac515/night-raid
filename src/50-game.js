@@ -1,3 +1,4 @@
+await loadStep(0.9, 'Hiding the good loot');
 // ===== Game state. One player's browser (the host) runs guards, prisoners, squadmates and rules. =====
 const game = { on: false, phase: 'menu', T: 0, alert: 0, heat: 0, siren: false, tow: [0, 0, 0, 0], huts: [0, 0, 0, 0], saved: 0, diff: 1, power: 1, cut: 0, marks: new Map(), hot: false, fl: {}, plan: cleanPlan(prof.plan), esc: null, flyN: 1, flyT: 0 };
 const D = () => DIFF[game.diff] || DIFF[1];

@@ -1,3 +1,4 @@
+await loadStep(0.86, 'Waking up Doug');
 // ===== Chunky floppy people =====
 // Everyone is drawn from 8 points. Animation places the points, or a ragdoll does. Elbows and knees are solved from them.
 const H = 0, SL = 1, SR = 2, PV = 3, LH = 4, RH = 5, LF = 6, RF = 7;

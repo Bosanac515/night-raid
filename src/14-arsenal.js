@@ -1,3 +1,4 @@
+await loadStep(0.7, 'Oiling the guns');
 // ===== The wider arsenal: every kind of gun, blades and blunt things, and what you throw =====
 const GTYPES = [['ar', 'Assault rifles'], ['smg', 'Submachine guns'], ['shot', 'Shotguns'], ['lmg', 'Light machine guns'], ['mark', 'Marksman rifles'], ['snipe', 'Sniper rifles'], ['pist', 'Pistols'], ['launch', 'Launchers'], ['spec', 'Special weapons'], ['mel', 'Melee']];
 const gunRow = (name, cls, type, lvl, era, blurb, [mag, res, rate, dmg, head, range, hip, aim, ru, rs, ads, noise, mob, rel, relE], kind, zoom, o) => ({ name, cls, type, slot: cls === 'pistol' ? 'sec' : 'pri', lvl, era, blurb, mag, res, rate, dmg, head, range, hip, aim, rec: [ru, rs], ads, noise, mob, rel, relE, kind, zoom, ...o });

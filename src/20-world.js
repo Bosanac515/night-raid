@@ -1,3 +1,4 @@
+await loadStep(0.74, 'Planting palm trees');
 // ===== The camp =====
 const CAMP = { x0: -32, x1: 32, z0: -26, z1: 26 };
 const BOUNDS = { x0: -110, x1: 116, z0: -106, z1: 110 }, STEEL2 = '#aab4c6';

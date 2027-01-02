@@ -1,4 +1,7 @@
 // ===== Core helpers =====
+// the loading screen: show how far along we are, then let the browser draw it
+const loadStep = (p, s) => { window.__load?.(p, s); return new Promise((r) => { let d = 0; const f = () => d++ || setTimeout(r); requestAnimationFrame(f); setTimeout(f, 60); }); };
+await loadStep(0.64, 'Mixing the paint');
 const VERSION = 10;
 const Q = new URLSearchParams(location.search);
 const LOW = Q.has('low');
@@ -88,7 +91,7 @@ function mat4(x, y, z, { rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1 } = {}) 
 const canvas = $('view');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
-catch (e) { $('load').textContent = '3D graphics are turned off in this browser. Try Chrome or Edge on a computer.'; throw e; }
+catch (e) { window.__load?.(1, '3D graphics are turned off in this browser', 'Try Chrome or Edge on a computer.'); throw e; }
 renderer.shadowMap.enabled = !LOW; renderer.shadowMap.type = THREE.BasicShadowMap;
 renderer.autoClear = false;
 const scene = new THREE.Scene();
