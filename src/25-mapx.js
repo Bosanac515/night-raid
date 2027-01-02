@@ -156,7 +156,7 @@ const GRASS_TINT = { desert: '#ffd27a', beach: '#f0e08a', forest: '#cfe0d8', cit
 function grassMesh(list, tint, seed) {
   const g = new THREE.Group(), ref = grassIM[0]; if (!ref) return g;
   const rng = seeded(seed), dens = LOW ? 1.2 : 3.4, M4 = new THREE.Matrix4(), c = new THREE.Color(tint || '#ffffff');
-  for (const q of list) { const n = Math.max(8, Math.round((q.x1 - q.x0) * (q.z1 - q.z0) * dens)), im = new THREE.InstancedMesh(ref.geometry, ref.material, n); for (let i = 0; i < n; i++) { const s = 0.85 + rng() * 0.5; M4.makeRotationY(rng() * TAU).scale(V(s, s, s)).setPosition(q.x0 + rng() * (q.x1 - q.x0), 0, q.z0 + rng() * (q.z1 - q.z0)); im.setMatrixAt(i, M4); im.setColorAt(i, c); } im.computeBoundingSphere(); g.add(im); }
+  for (const q of list) { const n = Math.max(8, Math.round((q.x1 - q.x0) * (q.z1 - q.z0) * dens)), im = new THREE.InstancedMesh(ref.geometry, ref.material, n); for (let i = 0; i < n; i++) { const s = 0.85 + rng() * 0.5; M4.makeRotationY(rng() * TAU).scale(V(s, s, s)).setPosition(q.x0 + rng() * (q.x1 - q.x0), 0, q.z0 + rng() * (q.z1 - q.z0)); im.setMatrixAt(i, M4); im.setColorAt(i, c); } im.computeBoundingSphere(); im.userData.full = n; g.add(im); } g.userData.grass = g.children.slice();
   return g;
 }
 // flowers, pebbles and litter so no stretch of ground is bare

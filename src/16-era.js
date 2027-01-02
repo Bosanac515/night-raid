@@ -26,7 +26,7 @@ function eraLoad(load, y) {
 }
 const eraOfOp = (o) => o?.era || 1945;
 // how far along you are: the newest era you have a mission open in. Going back with your best gear is allowed up to that
-const topEra = () => (prof.all ? 2011 : OPS.reduce((m, o, i) => (storyOpen(i) && !o.chap ? Math.max(m, eraOfOp(o)) : m), 1945));
+const topEra = () => (prof.all ? 2011 : OPS.reduce((m, o, i) => (!o.chap && storyOpen(i) ? Math.max(m, eraOfOp(o)) : m), 1945));
 const yearFor = (o, mx, best) => (best ? Math.max(eraOfOp(o), ERA_Y.includes(mx) ? mx : 1945) : eraOfOp(o));
 // what the next mission allows, or null when it does not matter (versus)
 const eraNow = () => { if (prof.play === 'vs') return null; const o = lobbyOp(), best = watching() ? !!net.dn?.[4] : !!prof.bestG; return { y: yearFor(o, topEra(), best), e: eraOfOp(o) }; };

@@ -3,10 +3,8 @@
 // and one of them may run for a siren. Cut the siren, break line of sight and stay hidden, and they give up.
 const _eye = V(), _tg = V();
 const LINES = {
-  radio: ['Is that a radio?', 'Who is on channel four?', 'That bush is crackling', 'Copy that? Copy WHAT?'],
-  notice: ['Hm?', 'Is someone there?', 'Is that bush breathing?', 'Hello?', 'Did you see that?'], hear: ['Huh?', 'What was that?', 'Who said that?', 'That sounded expensive'], can: ['Who is littering?', 'A can? At this hour?', 'Free can!'], bird: ['Stupid chicken', 'What is it, girl?', 'Quiet, Henrietta!'], music: ['Ooh, my song', 'Who is having a party?', 'That tune...'],
-  spot: ['HEY!', 'INTRUDER!', 'There they are!', 'Who are YOU?!', 'STOP RIGHT THERE'], gun: ['Gunfire!', 'SHOTS!', 'What was THAT?!'], body: ['MAN DOWN!', 'Greg?! GREG!', 'Is he napping again?!', 'Someone put Greg to sleep!'], wake: ['Wake up, sleepyhead', 'Greg, your break is over'], bark: ['What is it, boy?', 'The dog has something!'], motor: ['Is that our jeep?', 'Who is driving?'], whistle: ['Was that a whistle?', 'Is that for me?'], up: ['Who turned off the sky?', 'My head...', 'Where are my pants?!'],
-  door: ['Why is that door open?', 'I locked that!', 'Uh oh. The hut!'], fence: ['We had a fence here', 'That hole is new'], power: ['Who turned out the lights?', 'Not the generator again'], lost: ['Where did they go?', 'Spread out!', 'Check the grass!', 'They can\'t be far'], calm: ['Must be the wind.', 'Probably a goat.', 'Not paid enough for this.', 'I need a nap'], siren: ['Hit the siren!', 'I\'ll get the siren!', 'SIREN! NOW!'], miss: ['Hey, where did he go?', 'He was right behind me'], flank: ['Go around!', 'Cover me!', 'Push up!', 'Keep their heads down!'], fake: ['You\'re new. Papers?', 'Do I know you?', 'Nice shoes, private'],
+  radio: en('hear1', 'hear2'), notice: en('notice1', 'notice2', 'notice3'), hear: en('hear1', 'hear2', 'notice1'), can: en('hear1', 'hear2'), bird: en('calm1'), music: en('hear2', 'hear1'), spot: en('spot1', 'spot2', 'spot3'), gun: en('gun1'), body: en('body1', 'body2'), wake: en('idle3'), bark: en('notice2', 'hear2'), motor: en('hear1', 'notice1'), whistle: en('hear2'), up: en('siren1', 'body2'),
+  door: en('door1'), fence: en('notice2', 'notice1'), power: en('power1'), lost: en('lost1', 'lost2', 'lost3'), calm: en('calm1', 'calm2'), siren: en('siren1'), miss: en('lost1'), flank: en('flank1', 'flank2', 'flank3', 'reload1'), fake: en('notice1'),
 };
 const line = (g, k) => say(g, pick(LINES[k]));
 const BARRACKS2 = { x: 18, z: -10 };

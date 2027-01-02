@@ -33,7 +33,7 @@ const HUNTS = [
     } },
 ];
 for (const h of HUNTS) { Object.assign(h, { halfS: h.half, half0: h.half, in: { n: 'Truck', kind: 'ride', veh: 'truck', x: 0, z: h.half[1] - 6 }, out: { n: 'the truck', veh: 'truck', x: 0, z: h.half[1] - 5, d: '', dir: 1 } }); }
-const opDef = (id) => OPS.find((o) => o.id === id) || HUNTS.find((o) => o.id === id) || WARS.find((o) => o.id === id);
+const opDef = (id) => OPS.find((o) => o.id === id) || HUNTS.find((o) => o.id === id) || WARS.find((o) => o.id === id) || SETUPS.find((o) => o.id === id);
 const huntOpen = (h) => prof.all || topEra() >= h.era;
 
 // ---- the machines. Forward is -z. Groups that move on their own are kept by name
@@ -197,8 +197,8 @@ function huntEvent(m) {
   const B = hunt; if (!B) return true; const at = V(B.x, 3, B.z); switch (m.t) {
     case 'hz': hzAdd(m); return true; case 'hshot': { const a = vec(m.a), b = vec(m.b); tracer(a, b, '#ff9a7a'); burst(b, 3, 3, ['#e0a552', '#fff3cf'], 0.07, 0.5); if (Math.random() < 0.6) sfx('shot', a, { w: 'm60', q: false }); flashAt(a, 24); return true; }
     case 'hp': { const g = guards[m.i]; if (!g) return true; g.ko = true; g.state = 'ko'; g.koT = 0; g.hp = 0; g.sm.visible = false; fxBoom(g.pos.clone()); B.shk = 1; camS.hit([3, 2, 2]); if (m.by === me?.id) hitmark('kill'); return true; }
-    case 'hph': B.ph = m.ph; B.shk = 1.4; banner(`PHASE ${m.ph + 1}`, B.def.phs[m.ph], '#ff8a1c'); sfx('siren', at); drop(V(me.pos.x + rand(-4, 4), 0.5, me.pos.z + rand(-4, 4)), 3); return true;
-    case 'hdead': B.mode = 'dead'; B.t = 0; B.open = 0; game.slowT = 0.5; for (const h of hzs) scene.remove(h.g); hzs.length = 0; banner('IT IS DOWN', B.def.n, LIME); sfx('win'); B.shk = 2; return true;
+    case 'hph': setTimeout(() => pymSay('boss'), 1500); B.ph = m.ph; B.shk = 1.4; banner(`PHASE ${m.ph + 1}`, B.def.phs[m.ph], '#ff8a1c'); sfx('siren', at); drop(V(me.pos.x + rand(-4, 4), 0.5, me.pos.z + rand(-4, 4)), 3); return true;
+    case 'hdead': setTimeout(() => pymSay('bossdown'), 1800); B.mode = 'dead'; B.t = 0; B.open = 0; game.slowT = 0.5; for (const h of hzs) scene.remove(h.g); hzs.length = 0; banner('IT IS DOWN', B.def.n, LIME); sfx('win'); B.shk = 2; return true;
     case 'hfx': { const s = m.k; if (s === 'whistle') { sfx('steam', at); sfx('horn', at); } else if (s === 'stun') { sfx('clang', at); fxBoom(at); camS.hit([5, 3, 4]); B.shk = 1.5; toast('It is stuck. Hit the glowing part!'); } else if (s === 'bump') { sfx('thud', at); B.shk = 0.7; camS.hit([2, 1, 1]); } else if (s === 'gun') { for (let i = 0; i < m.n; i++) setTimeout(() => { if (hunt === B) { sfx('thoonk', at); puff(V(B.x, 6.6, B.z), 1.2, '#fff3cf', 0.5, V(0, 1, 0)); B.shk = 0.3; } }, i * 200); } else if (s === 'rise') { sfx('boom', at); B.shk = 1; for (let i = 0; i < 16; i++) puff(V(B.x + rand(-4, 4), 0.4, B.z + rand(-4, 4)), rand(1, 2.2), pick(['#c99a58', '#a87a44']), 1.1, V(rand(-2, 2), rand(2, 5), rand(-2, 2))); } else if (s === 'dive') sfx('mech', at, 'bolt'); else if (s === 'rocks' || s === 'rockets') { sfx('thoonk', at); setTimeout(() => sfx('thoonk', at), 180); } else if (s === 'stomp') sfx('steam', at); else if (s === 'eye') { sfx('notice', at); banner('DUCK', 'Crouch, or get behind something', '#ff3a2a'); } return true; }
   } return false;
 }

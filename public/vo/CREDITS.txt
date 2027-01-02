@@ -1,0 +1,12 @@
+Voices in this folder are computer voices, made for Night Raid. No real person's voice was copied for the game.
+
+English, Japanese and Spanish: Kokoro-82M (Apache 2.0)
+The rest: Piper voices (github.com/rhasspy/piper)
+  German: Thorsten (CC0)
+  Persian: Amir (CC0)
+  Flemish: rdh (CC0)
+  Urdu: Fasih (MIT)
+  Vietnamese: VAIS1000 (CC BY 4.0)
+  French: Tom (AGPL-3.0)
+  Serbian: Serbski Institut (CC BY-NC-SA 4.0, not for commercial use)
+  Arabic: Kareem (see the Piper voice page)

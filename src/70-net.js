@@ -129,7 +129,7 @@ async function hostGame() {
   });
   onLobby();
 }
-function pushRoster() { netCast({ t: 'roster', r: net.roster, dn: [prof.diff, cleanPlan(prof.plan), opNow().id, opNow().camp ? 0 : prepSaved(opNow().id), prof.bestG ? 1 : 0, modPick() || 0], v: prof.play === 'vs' ? cleanVs(prof.vs) : 0 }); onLobby(); }
+function pushRoster() { netCast({ t: 'roster', r: net.roster, dn: [prof.diff, cleanPlan(prof.plan), opNow().id, opNow().camp ? 0 : prepSaved(opNow().id), prof.bestG ? 1 : 0, modPick() || 0, opNow().heist ? heistCard(opNow().heist) : 0], v: prof.play === 'vs' ? cleanVs(prof.vs) : 0 }); onLobby(); }
 function openPeer(id) {
   return new Promise((ok, no) => {
     const p = ownServer ? new RoomPeer(net.code || id.slice(-4), !!id) : id ? new window.Peer(id, PEER_OPTS) : new window.Peer(PEER_OPTS); net.peer = p; p.on('lost', () => { if (net.peer === p) quitToMenu('Lost the connection to the game server.'); }); p.on('spent', () => { if (net.peer === p) quitToMenu(spentText()); }); const to = setTimeout(() => no(new Error('The matchmaking server is not answering. Try again in a minute.')), 12000);

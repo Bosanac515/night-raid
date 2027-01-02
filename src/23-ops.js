@@ -42,9 +42,11 @@ function opMaker(K, op, L2) {
     bags(x, z, len = 4, along = true) { busy.push([x, z, len / 2 + 0.6]); const w = along ? len : 0.7, d = along ? 0.7 : len; for (let y = 0; y < 3; y++) for (let i = 0; i < len / 0.8 - (y % 2); i++) { const o = -len / 2 + 0.4 + i * 0.8 + (y % 2) * 0.4; B.t(TX.burlap).wedge(x + (along ? o : 0), 0.18 + y * 0.34, z + (along ? 0 : o), along ? 0.82 : 0.62, along ? 0.62 : 0.82, along ? 0.66 : 0.46, along ? 0.46 : 0.66, 0.36, y % 2 ? '#e8d0a0' : '#d8bc88'); } sol(x - w / 2, 0, z - d / 2, x + w / 2, 1.05, z + d / 2); },
     rock(x, z, s = 1.4, c = '#8a80b0') { busy.push([x, z, s + 0.4]); B.t(TX.stone).ball(x, s * 0.45, z, s, c, { sy: 0.75, det: 0, ry: rng() * 3, jit: 0.12 }); const q = s * 0.72; sol(x - q, 0, z - q, x + q, s * 1.05, z + q, { noClimb: s > 1.2 }); },
     tree(x, z, k = L2.tree[0]) {
-      const h = rr(4.2, 6.4); B.t(TX.bark).cyl(x, h / 2, z, 0.14, 0.26, h, k === 'dead' ? '#a08070' : k === 'pine' ? '#6a4a3a' : '#d08a4a', { seg: 6 }); sol(x - 0.22, 0, z - 0.22, x + 0.22, h, z + 0.22, { noClimb: true, tree: 1 });
+      const h = rr(4.2, 6.4); B.t(TX.bark).cyl(x, h / 2, z, 0.14, 0.26, h, k === 'dead' ? '#a08070' : k === 'pine' || k === 'fir' || k === 'oak' ? '#7a543e' : '#d08a4a', { seg: 6 }); sol(x - 0.22, 0, z - 0.22, x + 0.22, h, z + 0.22, { noClimb: true, tree: 1 });
       if (k === 'palm') for (let i = 0; i < 6; i++) { const a = i * 1.05; B.t(TX.stripe).box(x + Math.cos(a) * 1.2, h - 0.1, z + Math.sin(a) * 1.2, 2.5, 0.07, 0.62, i % 2 ? '#4fd86a' : '#2fb45a', { ry: -a, rz: -0.36 }); }
       else if (k === 'pine') for (let i = 0; i < 3; i++) B.t(TX.leaf).cyl(x, h * 0.55 + i * 1.15, z, 0.05, 1.7 - i * 0.42, 1.5, i % 2 ? '#2f7a5a' : '#3a8a66', { seg: 7 }).t(TX.flat).cyl(x, h * 0.55 + i * 1.15 + 0.62, z, 0.05, 0.62 - i * 0.14, 0.35, '#f4faff', { seg: 7 });
+      else if (k === 'oak') for (let i = 0; i < 5; i++) B.t(TX.leaf).ball(x + Math.cos(i * 1.3) * (i ? 0.9 : 0), h - 0.6 + (i ? rr(-0.5, 0.2) : 0.7), z + Math.sin(i * 1.3) * (i ? 0.9 : 0), i ? rr(0.95, 1.25) : 1.3, ['#5a9a3a', '#6fb04a', '#4a8a3a'][i % 3], { det: 0, sy: 0.85 });
+      else if (k === 'fir') for (let i = 0; i < 3; i++) B.t(TX.leaf).cyl(x, h * 0.5 + i * 1.15, z, 0.05, 1.7 - i * 0.42, 1.6, i % 2 ? '#2f7a4a' : '#3a8a56', { seg: 7 });
       else if (k === 'jungle') for (let i = 0; i < 4; i++) B.t(TX.leaf).ball(x + rr(-1, 1), h + rr(-0.5, 0.6), z + rr(-1, 1), rr(1, 1.6), ['#2fb45a', '#4fd86a', '#238a48'][i % 3], { det: 0, sy: 0.7 });
       else for (let i = 0; i < 4; i++) B.t(TX.bark).cyl(x + Math.cos(i * 1.7) * 0.5, h - 0.4 - i * 0.5, z + Math.sin(i * 1.7) * 0.5, 0.04, 0.09, 1.3, '#a08070', { seg: 4, rz: Math.cos(i * 1.7) * -0.9, rx: Math.sin(i * 1.7) * 0.9 });
     },
@@ -74,6 +76,7 @@ function opMaker(K, op, L2) {
 }
 // the thing a job is done to, so you can see it and see it go
 function opProp(o) {
+  if (o.prop === 'art') { const m = mkM(bagMesh.art); m.position.set(o.x, 1, o.z); if (Math.abs(o.x) > 20) m.rotation.y = Math.PI / 2; return m; }
   const g = new THREE.Group(), b = new Build(61), gl = new Build(62); g.position.set(o.x, 0, o.z);
   if (o.prop === 'intel') { b.t(TX.wood).box(0, 0.78, 0, 1.3, 0.1, 0.8, '#a8703a'); for (const [x, z] of [[-0.55, -0.3], [0.55, -0.3], [-0.55, 0.3], [0.55, 0.3]]) b.box(x, 0.38, z, 0.1, 0.76, 0.1, '#7a4a2a'); gl.box(0, 0.88, 0, 0.5, 0.1, 0.36, '#ffe05a', { ry: 0.3, jit: 0 }); }
   else if (o.prop === 'radio') { b.t(TX.metal).box(0, 0.55, 0, 1, 1.1, 0.7, '#4a6a4a').cyl(0.3, 1.9, 0, 0.02, 0.03, 1.7, '#20243f', { seg: 4 }); gl.box(-0.2, 0.8, 0.36, 0.2, 0.12, 0.04, '#ff5a4a', { jit: 0 }).ball(0.3, 2.75, 0, 0.09, '#ff5a4a', { jit: 0 }); }
@@ -107,7 +110,7 @@ const VEH_SEAT = { heli: 1.0, boat: 0.55, truck: 1.1, plane: 1.1 };
 
 // ---- world building
 function buildOpWorld(id) {
-  const op = opDef(id), L2 = LAND[op.land], K = kit(900 + OPS.indexOf(op) * 7); const [hw, hd] = op.half; K.hw = hw; K.hd = hd; const M = opMaker(K, op, L2), P = ((M.marks = []), op.boss || op.war ? M : opGrown(M, op)); if (op.boss || op.war) { M.grass = []; M.slabs = []; M.slab = (x, z, w, d) => { M.clear(x, z, w / 2 + 1); M.slabs.push({ x, z, w, d }); K.box(x, z, w, d, 0.85, '#b8b0c8', TX.stone); K.B.t(TX.flat).box(x, 0.87, z, w - 0.6, 0.05, d - 0.6, '#d0c8e0'); }; op.build(M); } else { op.build(P); opExtras(P, M, op); }
+  const op = opDef(id), L2 = LAND[op.land], K = kit(900 + OPS.indexOf(op) * 7); const [hw, hd] = op.half; K.hw = hw; K.hd = hd; const M = opMaker(K, op, L2), P = ((M.marks = []), op.boss || op.war || op.plain ? M : opGrown(M, op)); if (op.boss || op.war || op.plain) { M.grass = []; M.slabs = []; M.slab = (x, z, w, d) => { M.clear(x, z, w / 2 + 1); M.slabs.push({ x, z, w, d }); K.box(x, z, w, d, 0.85, '#b8b0c8', TX.stone); K.B.t(TX.flat).box(x, 0.87, z, w - 0.6, 0.05, d - 0.6, '#d0c8e0'); }; op.build(M); } else { op.build(P); opExtras(P, M, op); }
   // the edge of the map: invisible, with scenery beyond it
   for (const [x, z, a, b] of [[0, -hd - 0.5, hw * 2 + 2, 1], [0, hd + 0.5, hw * 2 + 2, 1], [-hw - 0.5, 0, 1, hd * 2], [hw + 0.5, 0, 1, hd * 2]]) K.sol(x - a / 2, 0, z - b / 2, x + a / 2, 9, z + b / 2, { noClimb: true, see: false, shot: false });
   // ground, painted where paths, floors and water go
@@ -150,7 +153,7 @@ function opBegin(id) {   // every screen: the world is already switched
 }
 function opPeople() {   // guards and whoever needs getting out
   if (game.op.def.boss) { huntBegin(game.op.def); return; } if (game.op.def.war) { warBegin(game.op.def); return; }
-  for (const g of arena.M.guards) { if (g.x2 && g.x2 > D().extra) continue; addGuard({ ...g }); }
+  for (const g of arena.M.guards) { if ((g.x2 && g.x2 > D().extra) || (g.skip && game.hs?.d[g.skip])) continue; addGuard({ ...g }); }
   // harder nights bring company
   const posts = arena.M.guards.filter((g) => g.k === 'patrol' && !g.boss && g.opI === undefined); for (let i = 0; i < Math.min(D().extra, posts.length * 2); i++) { const q = posts[i % posts.length]; addGuard({ ...q, type: i > 2 ? 'vet' : 'grunt', pts: [...q.pts].reverse() }); }
   arena.M.captives.forEach((q, i) => {
@@ -164,8 +167,8 @@ const opDone = (i) => !!game.fl['o' + i];
 const opOpen = (o) => o.after === undefined || [o.after].flat().every(opDone);
 function opTasks() {
   const O = game.op, out = [], add = (id, t, done, at, tag, opt) => out.push({ id, t, done: !!done, at, tag, opt });
-  if (war) return warTasks(); if (hunt) return huntTasks(); modTasks(add); if (!game.mod?.only) O.obj.forEach((o, i) => { if (!opOpen(o)) return; const held = o.k === 'hold' ? ` ${Math.min(o.secs, game.fl['p' + i] || 0)}/${o.secs}s` : ''; let at = [[o.x, 2.4, o.z]]; if (o.k === 'ko') { const g = guards.find((q) => q.plan.opI === i); if (g) at = [[g.pos.x, g.pos.y + 2.5, g.pos.z]]; } add('o' + i, o.l + held, opDone(i), at, o.tag, o.opt); });
-  if (flag('need')) { if (pows.length && !game.mod?.only) add('bring', `Get everyone aboard ${game.saved}/${pows.length}`, game.saved >= pows.length, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); add('leave', `Get to ${O.exit.n}`, false, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); }
+  if (war) return warTasks(); if (hunt) return huntTasks(); modTasks(add); if (!game.mod?.only) O.obj.forEach((o, i) => { if (!opOpen(o)) return; if (o.prop === 'art' && opDone(i)) return; const held = o.k === 'haul' ? ` ${Math.min(o.n, game.fl['p' + i] || 0)}/${o.n}` : o.k === 'hold' ? ` ${Math.min(o.secs, game.fl['p' + i] || 0)}/${o.secs}s` : ''; let at = [[o.x, 2.4, o.z]]; if (o.k === 'ko') { const g = guards.find((q) => q.plan.opI === i); if (g) at = [[g.pos.x, g.pos.y + 2.5, g.pos.z]]; } add('o' + i, o.l + held, opDone(i), at, o.tag, o.opt); });
+  if (game.fl.fld !== undefined) add('fld', `The tunnel floods in ${clock(game.fl.fld)}`, false, []); if (flag('need')) { if (pows.length && !game.mod?.only) add('bring', `Get everyone aboard ${game.saved}/${pows.length}`, game.saved >= pows.length, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); add('leave', `Get to ${O.exit.n}`, false, [[O.exit.x, 3.6, O.exit.z]], 'WAY OUT'); }
   sideTasks(add); return out;
 }
 function opAct(p, m) {   // host: something you held F for
@@ -182,18 +185,19 @@ function opStep(dt) {
   let holding = false;
   O.obj.forEach((o, i) => { if (o.k !== 'hold' || opDone(i) || !opOpen(o)) return; const here = hum.filter((p) => Math.hypot(p.pos.x - o.x, p.pos.z - o.z) < o.r).length; if (!here && !(O.hold[i] > 0)) return; holding = true; if (here) O.hold[i] = (O.hold[i] || 0) + dt; const s = Math.floor(O.hold[i]); if (s !== (game.fl['p' + i] || 0)) setFlag('p' + i, s); if (s >= o.secs) { setFlag('o' + i); for (const p of hum) award(p, 'HELD THE LINE', 250); } });
   // company: while there is shooting, or while you dig in
-  const W = arena.M.waveAt; if (W.length && (game.alert > 1 || holding) && (O.waveT -= dt) <= 0 && O.waves < (holding ? 8 : 4)) { O.waveT = holding ? 14 : 26; O.waves++; const up = guards.filter(active).length, at = W[O.waves % W.length]; for (let k = 0; k < Math.min(2 + (game.diff > 1 ? 1 : 0), 30 - up); k++) { const g = addGuard({ k: 'raid', x: at[0] + (k - 1) * 1.1, z: at[1] + (k % 2), type: k === 2 || O.waves > 3 ? 'vet' : 'grunt' }); const t = nearestPlayer(g.pos); g.state = 'search'; g.lastSeen.copy(t?.pos || g.pos); g.plan = { k: 'post', x: g.pos.x, z: g.pos.z, yaw: 0, sweep: 1, acts: ['watch', 'peek'] }; } feed(['Reinforcements', RED], ' are on the way in'); }
+  const W = arena.M.waveAt; if (!hst && W.length && (game.alert > 1 || holding) && (O.waveT -= dt) <= 0 && O.waves < (holding ? 8 : 4)) { O.waveT = holding ? 14 : 26; O.waves++; const up = guards.filter(active).length, at = W[O.waves % W.length]; for (let k = 0; k < Math.min(2 + (game.diff > 1 ? 1 : 0), 30 - up); k++) { const g = addGuard({ k: 'raid', x: at[0] + (k - 1) * 1.1, z: at[1] + (k % 2), type: k === 2 || O.waves > 3 ? 'vet' : 'grunt' }); const t = nearestPlayer(g.pos); g.state = 'search'; g.lastSeen.copy(t?.pos || g.pos); g.plan = { k: 'post', x: g.pos.x, z: g.pos.z, yaw: 0, sweep: 1, acts: ['watch', 'peek'] }; } feed(['Reinforcements', RED], ' are on the way in'); }
   if (O.def.quiet) { if (game.alert > 1) O.loud += dt; else O.loud = Math.max(0, O.loud - dt * 0.5); if (O.loud > 12) failWith('THE ALARM IS UP'); }
   if (!flag('need') && !game.mod?.only && modDone() && O.obj.every((o, i) => o.opt || opDone(i))) setFlag('need');
 }
 function opFlag(m) {   // every screen: a job was done
-  if (!game.op) return; if (m.k === 'need') { sfx('sync'); if (game.op.exit.veh === 'heli') { game.op.vOut.visible = true; game.op.landT = 0; sfx('plane'); } }
-  const n = /^o(\d+)$/.exec(m.k); if (!n) return; const i = +n[1], o = game.op.obj[i], prop = game.op.props[i]; if (!o) return;
-  if (o.k === 'boom' && prop) { prop.visible = false; prop.userData.solid.dead = true; buildNav(); } else if (o.k === 'use') sfx('unlock'); mapV++;
+  if (!game.op) return; if (m.k === 'need') { sfx('sync'); if (!hunt && !war) setTimeout(() => pymSay('need'), 900); if (game.op.exit.veh === 'heli') { game.op.vOut.visible = true; game.op.landT = 0; sfx('plane'); } }
+  const n = /^o(\d+)$/.exec(m.k); if (!n) return; const i = +n[1], o = game.op.obj[i], prop = game.op.props[i]; if (!o) return; setTimeout(() => !flag('need') && pymSay('obj', 0.55), 1200);
+  if (o.k === 'boom' && prop) { prop.visible = false; prop.userData.solid.dead = true; buildNav(); } else if (o.k === 'use') { sfx('unlock'); if (o.prop === 'art' && prop) { prop.visible = false; prop.userData.solid.dead = true; } } mapV++;
 }
 function opBlast(p) { if (!game.op) return; game.op.obj.forEach((o, i) => { if (o.k === 'boom' && !opDone(i) && opOpen(o) && Math.hypot(o.x - p.x, o.z - p.z) < 4) setFlag('o' + i); }); }
 function opFind(at, fast) {   // what F does where you stand
-  if (hunt || war) return null; const O = game.op; for (let i = 0; i < O.obj.length; i++) { const o = O.obj[i]; if (opDone(i) || !opOpen(o) || o.k === 'ko' || o.k === 'hold') continue; if (!at(o, o.k === 'free' ? 2.6 : 3, 0.2)) continue; const caged = o.k === 'free' && o.look !== 'officer'; if (caged && !(game.key || game.plan.tool === 'keys')) return { a: 'op', i, T: 0, lock: true, s: `Press F to pick the lock: ${o.l.toLowerCase()}` }; return { a: 'op', i, T: caged ? 0.8 : o.T * fast, s: caged ? `Hold F to unlock (you have the keys): ${o.l.toLowerCase()}` : `Hold F: ${o.l.toLowerCase()}`, pose: o.k === 'boom' ? 'plant' : 'work' }; }
+  if (hunt || war) return null; const O = game.op; for (let i = 0; i < O.obj.length; i++) { const o = O.obj[i]; if (opDone(i) || !opOpen(o) || ['ko', 'hold', 'haul', 'deliver'].includes(o.k)) continue; if (!at(o, o.k === 'free' ? 2.6 : 3, 0.2)) continue; const caged = o.k === 'free' && o.look !== 'officer'; if (o.job === 'pick') return { a: 'op', i, T: 0, lock: true, s: `Press F to pick the lock: ${o.l.toLowerCase()}` }; if (caged && !(game.key || game.plan.tool === 'keys')) return { a: 'op', i, T: 0, lock: true, s: `Press F to pick the lock: ${o.l.toLowerCase()}` }; return { a: 'op', i, T: caged ? 0.8 : o.T * fast, s: caged ? `Hold F to unlock (you have the keys): ${o.l.toLowerCase()}` : `Hold F: ${o.l.toLowerCase()}`, pose: o.k === 'boom' ? 'plant' : 'work' }; }
+  if (isHeist()) return heistExit();
   if (flag('need') && Math.hypot(O.exit.x - me.pos.x, O.exit.z - me.pos.z) < 6) { const rest = pows.some((n) => n.state !== 'aboard'), others = humans().filter((p) => !p.out).length > 1; if (rest || others) return { a: 'exit', i: 0, T: 2, s: rest ? 'Hold F to leave without everyone' : 'Hold F to leave without the others' }; }
   return null;
 }

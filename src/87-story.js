@@ -1,14 +1,15 @@
 // ===== The story board: every raid in order, over a globe that turns to where it happened =====
 const storyDone = (id) => !!prof.ops?.[id] || (id === 'cabanatuan' && Object.keys(prof.best).length > 0);
-const storyOpen = (i) => prof.all || i === 0 || !!OPS[i].camp || storyDone(OPS[i].id) || (OPS[i - 1].chap !== OPS[i].chap ? storyDone('makin') : storyDone(OPS[i - 1].id));
+const storyOpen = (i) => OPS[i].heist ? prof.all || (storyDone('makin') && topEra() >= OPS[i].era) : prof.all || i === 0 || !!OPS[i].camp || storyDone(OPS[i].id) || (OPS[i - 1].chap !== OPS[i].chap ? storyDone('makin') : storyDone(OPS[i - 1].id));
 const raidNow = () => OPS.find((o) => o.id === prof.op) || OPS[0];
-const opNow = () => (prof.play === 'boss' ? HUNTS.find((h) => h.id === prof.hunt && huntOpen(h)) || HUNTS[0] : prof.play === 'war' ? WARS.find((h) => h.id === prof.war && huntOpen(h)) || WARS[0] : raidNow());
+const opNow = () => (prof.play === 'boss' ? HUNTS.find((h) => h.id === prof.hunt && huntOpen(h)) || HUNTS[0] : prof.play === 'war' ? WARS.find((h) => h.id === prof.war && huntOpen(h)) || WARS[0] : (prof.setup && setupOf(prof.setup)?.heist === prof.op && setupOf(prof.setup)) || raidNow());
 const opIs = () => !opNow().camp;   // false: the camp at Cabanatuan, with its own planning board
-const opEra = (o) => ERA_NAMES.reduce((a, e) => (o.year >= e[0] ? e : a), ERA_NAMES[0]);
+const HDEC = {}, opEra = (o) => o.heist ? (HDEC[o.id] ||= [o.year, `${Math.floor(o.year / 10) * 10}s`, `${ERA_LAB[o.era] || 'Wartime'} guns`]) : ERA_NAMES.reduce((a, e) => (o.year >= e[0] ? e : a), ERA_NAMES[0]);
 const CAMP_JOBS = ['Steal the prison ledger', 'Open the prison huts', 'Free the Captain', 'Get everyone out'];
 // the list of jobs, read off the map itself without building it
 function opJobs(o) {
   if (o.camp) return CAMP_JOBS;
+  if (o.heist) return o.setup ? [] : HEISTS[o.id].set.map((q) => q[1] + (q[3] === 'opt' ? ' (optional)' : q[3] ? ` (${q[3]} way)` : ''));
   if (!o.jobs) { const out = [], n = () => 0, K = { hw: o.half[0], hd: o.half[1] }, M = new Proxy({ K }, { get: (t, k) => (k === 'K' ? K : k === 'use' || k === 'boom' || k === 'ko' || k === 'free' ? (x, z, l) => out.push(l) - 1 : k === 'hold' ? (x, z, s, l) => out.push(l) - 1 : n) }); o.build(M); o.jobs = out; }
   return o.jobs;
 }
@@ -31,9 +32,9 @@ function drawGlobe() {
   const at = (lat, lon) => { const p = lat * D2R, dl = lon * D2R - l0, z = sp * Math.sin(p) + cp * Math.cos(p) * Math.cos(dl); return z < 0.04 ? null : [mid + GR * Math.cos(p) * Math.sin(dl), mid - GR * (cp * Math.sin(p) - sp * Math.cos(p) * Math.cos(dl))]; };
   const vec3 = ([la, lo]) => [Math.cos(la * D2R) * Math.cos(lo * D2R), Math.cos(la * D2R) * Math.sin(lo * D2R), Math.sin(la * D2R)];
   // the road through the story: finished legs solid, the rest dotted
-  for (let n = 1; n < OPS.length; n++) { const a = vec3(OPS[n - 1].ll), b = vec3(OPS[n].ll), done = storyDone(OPS[n - 1].id); g.strokeStyle = n === story.sel ? '#ffc21a' : done ? '#fff6dc' : 'rgba(255,246,220,.45)'; g.lineWidth = n === story.sel ? 2.4 : 1.4; g.setLineDash(done || n === story.sel ? [] : [2, 4]); g.beginPath(); let pen = false; for (let i = 0; i <= 24; i++) { const t = i / 24, v = [0, 1, 2].map((q) => a[q] + (b[q] - a[q]) * t), l = Math.hypot(...v) || 1, p = at(Math.asin(v[2] / l) / D2R, Math.atan2(v[1], v[0]) / D2R); if (p) g[pen ? 'lineTo' : 'moveTo'](...p); pen = !!p; } g.stroke(); }
+  for (let n = 1; n < OPS.length; n++) { if (chapOf(OPS[n]) !== chapOf(OPS[n - 1]) || chapOf(OPS[n]) !== story.chap) continue; const a = vec3(OPS[n - 1].ll), b = vec3(OPS[n].ll), done = storyDone(OPS[n - 1].id); g.strokeStyle = n === story.sel ? '#ffc21a' : done ? '#fff6dc' : 'rgba(255,246,220,.45)'; g.lineWidth = n === story.sel ? 2.4 : 1.4; g.setLineDash(done || n === story.sel ? [] : [2, 4]); g.beginPath(); let pen = false; for (let i = 0; i <= 24; i++) { const t = i / 24, v = [0, 1, 2].map((q) => a[q] + (b[q] - a[q]) * t), l = Math.hypot(...v) || 1, p = at(Math.asin(v[2] / l) / D2R, Math.atan2(v[1], v[0]) / D2R); if (p) g[pen ? 'lineTo' : 'moveTo'](...p); pen = !!p; } g.stroke(); }
   g.setLineDash([]);
-  OPS.forEach((o, n) => { const p = at(...o.ll); if (!p || n === story.sel) return; g.fillStyle = '#1a1440'; g.beginPath(); g.arc(p[0], p[1], 4.5, 0, TAU); g.fill(); g.fillStyle = storyDone(o.id) ? '#7be03a' : storyOpen(n) ? '#fff6dc' : '#8a84b0'; g.beginPath(); g.arc(p[0], p[1], 2.8, 0, TAU); g.fill(); });
+  OPS.forEach((o, n) => { const p = at(...o.ll); if (!p || n === story.sel || chapOf(o) !== story.chap) return; g.fillStyle = '#1a1440'; g.beginPath(); g.arc(p[0], p[1], 4.5, 0, TAU); g.fill(); g.fillStyle = storyDone(o.id) ? '#7be03a' : storyOpen(n) ? '#fff6dc' : '#8a84b0'; g.beginPath(); g.arc(p[0], p[1], 2.8, 0, TAU); g.fill(); });
   const o = OPS[story.sel], p = o && at(...o.ll); if (p) { const r = 9 + Math.sin(story.t * 5) * 2.5; g.strokeStyle = '#ffc21a'; g.lineWidth = 2.5; g.beginPath(); g.arc(p[0], p[1], r, 0, TAU); g.stroke(); g.fillStyle = '#1a1440'; g.beginPath(); g.arc(p[0], p[1], 6, 0, TAU); g.fill(); g.fillStyle = '#ff4f3f'; g.beginPath(); g.arc(p[0], p[1], 4, 0, TAU); g.fill(); g.font = '900 12px Nunito, sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#1a1440'; g.strokeText(o.n, p[0], p[1] - 15); g.fillStyle = '#fff'; g.fillText(o.n, p[0], p[1] - 15); }
 }
 function storyStep(dt) {
@@ -45,25 +46,25 @@ function storyStep(dt) {
 const shotUrl = (o) => `url("shots/${o.id}.jpg"), linear-gradient(135deg, hsl(${(OPS.indexOf(o) * 47) % 360} 55% 42%), hsl(${(OPS.indexOf(o) * 47 + 60) % 360} 50% 22%))`;
 function heroTo(o) { if (story.hero === o.id) return; story.hero = o.id; const a = $('stA'), b = $('stB'), on = a.classList.contains('on') ? b : a, off = on === a ? b : a; on.style.backgroundImage = shotUrl(o); on.classList.remove('on'); void on.offsetWidth; on.classList.add('on'); off.classList.remove('on'); }
 // ---- chapters: the raids, and whatever else there is to play through
-const chapOf = (o) => o.chap || 'raids', CHAPS = [['raids', 'The raids']], chapList = () => OPS.filter((o) => chapOf(o) === story.chap);
+const chapOf = (o) => o.chap || 'raids', CHAPS = [['raids', 'The raids'], ['heist', 'The heists']], chapList = () => OPS.filter((o) => chapOf(o) === story.chap);
 // ---- the cards
 function storyPick(i, quiet) {
   story.sel = clamp(i, 0, OPS.length - 1); const o = OPS[story.sel], open2 = storyOpen(story.sel), best = prof.ops?.[o.id], list = chapList(), at = list.indexOf(o), guest = watching();
   story.toLon = o.ll[1]; story.toLat = clamp(o.ll[0] * 0.8, -40, 48); if (!quiet) sfx('page'); heroTo(o);
-  $('stNum').textContent = `Mission ${at + 1} of ${list.length} · ${opEra(o)[1]}`; $('stName').textContent = o.n; $('stWhere').textContent = `${o.place} · ${o.year}`; $('stBrief').textContent = open2 ? o.brief : `Finish ${list[at - 1]?.n || 'the one before'} to open this one.`;
+  $('stNum').textContent = `${o.heist ? 'Heist' : 'Mission'} ${at + 1} of ${list.length} · ${opEra(o)[1]}`; $('stName').textContent = o.n; $('stWhere').textContent = `${o.place} · ${o.year}`; $('stBrief').textContent = open2 ? o.brief : (o.heist ? `Opens when you reach the ${ERA_LAB[o.era] || 'first'} guns and have done Makin Island.` : `Finish ${list[at - 1]?.n || 'the one before'} to open this one.`);
   $('stJobs').replaceChildren(...(open2 ? opJobs(o) : []).map((j) => el('li', '', j)));
-  const got = o.camp ? 0 : mastery(o.id); $('stMast').replaceChildren(...(o.camp || !open2 ? [] : [0, 1, 2, 3, 4].map((n) => el('i', n < got ? 'f' : '')))); $('stMast').title = `Mastery ${got} of 5`;
+  const got = o.camp || o.heist ? 0 : mastery(o.id); $('stMast').replaceChildren(...(o.camp || o.heist || !open2 ? [] : [0, 1, 2, 3, 4].map((n) => el('i', n < got ? 'f' : '')))); $('stMast').title = `Mastery ${got} of 5`;
   $('stKit').textContent = !open2 ? '' : o.camp ? `Guns and gear from the ${o.era || 1945} era. Choose your way in and out, or run it as an escalation.` : `Mastery ${got} of 5. Standard issue: ${ERA_KIT[o.era][2]}. You can bring anything of yours from that era or older.`;
   { const e = eraOfOp(o), up = topEra() > e, on = guest ? !!net.dn?.[4] : !!prof.bestG, g = $('stGear'); g.hidden = !open2 || !up; g.disabled = guest; g.textContent = on ? 'Best gear' : 'Era gear'; g.classList.toggle('on', on); g.onclick = () => { prof.bestG = on ? 0 : 1; sfx('mech', null, 'bolt'); changed(); storyPick(story.sel, true); if (net.role === 'host') pushRoster(); }; if (up && open2) $('stKit').textContent = on ? 'Best gear: your newest weapons. Time records and cases count, achievements do not.' : `Era gear: ${e} weapons or older. Everything counts.`; }
   { const n = dogsFor(o.id, prof.diff); if (open2 && n) $('stKit').textContent += ` Guard dogs: ${n}. Dog treats or scent spray help.`; }
   { const n = prof.side?.[o.id]; if (open2 && n) $('stKit').textContent += ` Side jobs done: ${n}.`; }
   $('stBest').textContent = best ? `${'★'.repeat(Math.round(best.stars))}${'☆'.repeat(5 - Math.round(best.stars))}  ${best.rank} · ${DIFF[best.diff]?.n || ''}${best.te ? ` · best ${clock(best.te)}` : ''}${best.tb ? ` · ${clock(best.tb)} with best gear` : ''}` : storyDone(o.id) ? 'Completed' : '';
-  $('stGo').hidden = $('stPick').hidden = guest; $('stSug').hidden = !guest; $('stSug').textContent = net.mySug?.op === o.id ? 'Suggested ✓' : 'Suggest this one'; $('stGo').disabled = $('stPick').disabled = !open2; $('stGo').textContent = !open2 ? 'LOCKED' : net.role === 'host' ? 'CHOOSE' : 'DEPLOY';
+  $('stGo').hidden = guest; $('stPick').hidden = guest || !!o.heist; $('stSug').hidden = !guest; $('stSug').textContent = net.mySug?.op === o.id ? 'Suggested ✓' : 'Suggest this one'; $('stGo').disabled = $('stPick').disabled = !open2; $('stGo').textContent = !open2 ? 'LOCKED' : o.heist ? 'OPEN THE BOARD' : net.role === 'host' ? 'CHOOSE' : 'DEPLOY';
   const cards = [...$('stRail').querySelectorAll('button')]; cards.forEach((c, n) => c.classList.toggle('on', n === at)); const c = cards[at], rail = $('stRail'); if (c) requestAnimationFrame(() => rail.scrollTo({ left: c.offsetLeft - Math.min(rail.clientWidth * 0.3, 420), behavior: quiet ? 'auto' : 'smooth' }));
 }
 const storyMove = (d) => { const l = chapList(), n = l[clamp(l.indexOf(OPS[story.sel]) + d, 0, l.length - 1)]; storyPick(OPS.indexOf(n)); };
 function drawStory(keep) {
-  let now = watching() ? lobbyOp() : raidNow(); if (now.boss || now.war) now = raidNow(); if (keep !== true) story.chap = chapOf(now); const list = chapList(), n = list.filter((o) => storyDone(o.id)).length; $('stProg').textContent = `${n} of ${list.length} complete`; $('stBar').style.width = (n / list.length) * 100 + '%';
+  let now = watching() ? lobbyOp() : raidNow(); if (now.boss || now.war || now.setup) now = raidNow(); if (keep !== true) story.chap = chapOf(now); const list = chapList(), n = list.filter((o) => storyDone(o.id)).length; $('stProg').textContent = `${n} of ${list.length} complete`; $('stBar').style.width = (n / list.length) * 100 + '%';
   $('stChap').replaceChildren(...CHAPS.map(([k, t]) => btn(k === story.chap ? 'on' : '', () => { story.chap = k; drawStory(true); storyPick(OPS.indexOf(chapList()[0])); }, t)));
   const rail = $('stRail'); rail.replaceChildren(); let era = null;
   list.forEach((o, k) => { const e = opEra(o), i = OPS.indexOf(o); if (e !== era) { era = e; const d = el('div', 'era'); d.append(el('b', '', e[1]), el('span', '', e[2])); rail.append(d); }
@@ -73,13 +74,13 @@ function drawStory(keep) {
 }
 // the picture of the chosen mission on the play card and in the lobby
 function missionTile(box, can) {
-  if (lobbyOp().boss || lobbyOp().war) { huntCards(box, can); $(box).classList.add('hcards'); return; } $(box).classList.remove('hcards'); const o = lobbyOp(), list = OPS.filter((q) => chapOf(q) === chapOf(o)), i = list.indexOf(o), d = el('div', 'mtile'); d.style.backgroundImage = shotUrl(o); const go = btn('go', () => { audioOn(); sfx('page'); setTab('story'); }, el('span', '', `Mission ${i + 1} of ${list.length} · ${o.year}`), el('b', '', o.n), el('em', '', can ? 'Story' : 'Browse')); d.append(go);
-  if (can) for (const [s, k, t] of [[-1, 'l', '‹'], [1, 'r', '›']]) { const q = list[i + s], b = btn('ar ' + k, () => { if (!q || !storyOpen(OPS.indexOf(q))) return sfx('dry'); prof.op = q.id; if (!q.camp) prof.plan.esc = null; sfx('page'); changed(); if (net.phase === 'lobby') onLobby(); else drawPlay(); }, t); b.setAttribute('aria-label', s < 0 ? 'Previous mission' : 'Next mission'); d.append(b); }
+  if (lobbyOp().boss || lobbyOp().war) { huntCards(box, can); $(box).classList.add('hcards'); return; } $(box).classList.remove('hcards'); if (lobbyOp().setup) { const o = lobbyOp(), d = el('div', 'mtile'); d.style.backgroundImage = `url("shots/${o.heist}.jpg")`; d.append(btn('go', () => can && boardOpen(o.heist), el('span', '', `Setup for ${HEISTS[o.heist].n}`), el('b', '', o.n), el('em', '', 'Board'))); $(box).replaceChildren(d); return; } const o = lobbyOp(), list = OPS.filter((q) => chapOf(q) === chapOf(o)), i = list.indexOf(o), d = el('div', 'mtile'); d.style.backgroundImage = shotUrl(o); const go = btn('go', () => { audioOn(); sfx('page'); setTab('story'); }, el('span', '', `${o.heist ? 'Heist' : 'Mission'} ${i + 1} of ${list.length} · ${o.year}`), el('b', '', o.n), el('em', '', can ? 'Story' : 'Browse')); d.append(go);
+  if (can) for (const [s, k, t] of [[-1, 'l', '‹'], [1, 'r', '›']]) { const q = list[i + s], b = btn('ar ' + k, () => { if (!q || !storyOpen(OPS.indexOf(q))) return sfx('dry'); prof.op = q.id; prof.setup = null; if (!q.camp) prof.plan.esc = null; sfx('page'); changed(); if (net.phase === 'lobby') onLobby(); else drawPlay(); }, t); b.setAttribute('aria-label', s < 0 ? 'Previous mission' : 'Next mission'); d.append(b); }
   $(box).replaceChildren(d);
 }
 
 // ===== Suggestions: friends in the lobby point at parts of the plan, the host decides =====
-const SUG_KEYS = ['op', 'in', 'out', 'kit', 'tool'];
+const SUG_KEYS = ['op', 'in', 'out', 'kit', 'tool', 'hs', 'hap', 'hcr'];
 const cleanSug = (s) => { const o = {}; for (const k of SUG_KEYS) if (typeof s?.[k] === 'string' && s[k].length < 24) o[k] = s[k]; return o; };
 function suggest(k, v) {   // a friend taps something they like; tapping it again takes it back
   const s = (net.mySug ||= {}); if (k === 'op') { const was = s.op; net.mySug = was === v ? {} : { op: v }; } else if (s[k] === v) delete s[k]; else s[k] = v; sfx('sync'); netSend({ t: 'sug', s: net.mySug });
@@ -87,11 +88,11 @@ function suggest(k, v) {   // a friend taps something they like; tapping it agai
 const sugAll = () => net.roster.filter((r) => r.sug && Object.keys(r.sug).length && !r.bot);
 function sugMark(b, k, v) { const who = sugAll().filter((r) => r.sug[k] === v); if (!who.length) return b; const d = el('span', 'sugs'); for (const r of who) { const f = faceIcon(r.slot, COLORS[r.slot], 0, SKINS[r.slot]); f.title = `${r.name} suggests this`; d.append(f); } b.append(d); return b; }
 function sugText(r) {
-  const s = r.sug, o = lobbyOp(), A = o.camp ? null : opSpots(opArena(o.id)), out = []; const nm = (l, v) => l.find((q) => q.id === v)?.n;
+  const s = r.sug, o = lobbyOp(); if (o.heist && !(s.op && s.op !== o.id)) { const t = [], q = SETUPS.find((e) => e.id === s.hs), c = s.hcr?.split(':'); if (q) t.push(`do ${q.n} next`); if (s.hap) t.push(`go ${s.hap === 'loud' ? 'loud' : 'quiet'}`); if (c && CREW[c[0]]) t.push(+c[1] ? `hire ${CREW[c[0]][2][c[1] - 1] || ''}` : `skip the ${CREW[c[0]][0].toLowerCase()}`); return t.join(', '); } const A = o.camp ? null : opSpots(opArena(o.id)), out = []; const nm = (l, v) => l.find((q) => q.id === v)?.n;
   if (s.op && s.op !== o.id) { const q = OPS.find((e) => e.id === s.op); if (q) out.push(q.n); } const a = nm(A ? A.ins : INSERT, s.in), b = nm(A ? A.outs : EXITS, s.out), c = A ? nm(OP_KITS, s.kit) : TOOLS[s.tool]?.n; if (a) out.push('in by ' + a); if (b) out.push('out by ' + b); if (c) out.push('bring ' + c.toLowerCase()); return out.join(', ');
 }
 function sugUse(r) {
-  const s = r.sug; let n = 0; if (s.op) { const i = OPS.findIndex((o) => o.id === s.op); if (i >= 0 && storyOpen(i)) { prof.op = s.op; if (opIs()) prof.plan.esc = null; n++; } } const o = opNow();
+  const s = r.sug; let n = 0; if (s.op) { const i = OPS.findIndex((o) => o.id === s.op); if (i >= 0 && storyOpen(i)) { prof.op = s.op; if (opIs()) prof.plan.esc = null; n++; } } const o = opNow(); if (o.heist) { const B = boardOf(o.heist), q = SETUPS.find((e) => e.id === s.hs && e.heist === o.heist), c = s.hcr?.split(':'); if (s.hap) { B.ap = s.hap === 'loud' ? 'loud' : 'quiet'; n++; } if (c && CREW[c[0]]) { B.crew[c[0]] = clamp(c[1] | 0, 0, 2); n++; } if (q && !B.d[q.sub]) { boardId = o.heist; r.sug = {}; boardGo(q); pushRoster(); return; } if (n) { r.sug = {}; sfx('unlock'); changed(); pushRoster(); return; } }
   if (o.camp) { const P = prof.plan; for (const [k, l] of [['in', INSERT], ['out', EXITS]]) { const q = l.find((e) => e.id === s[k]); if (q && open(q)) { P[k] = q.id; n++; } } if (TOOLS[s.tool] && open(TOOLS[s.tool])) { P.tool = s.tool; n++; } }
   else { const S = opSpots(opArena(o.id)); for (const [k, l] of [['in', S.ins], ['out', S.outs], ['kit', OP_KITS]]) { const q = l.find((e) => e.id === s[k]); if (q && prepOpen(o.id, q)) { prepChoose(o.id, k, q.id); n++; } } }
   if (!n) { sfx('dry'); toast('You have not unlocked that yet'); return; } r.sug = {}; sfx('unlock'); changed(); onLobby();
@@ -100,8 +101,8 @@ function drawSugs() { const h = net.role === 'host'; $('lSugs').replaceChildren(
 function storyChoose() { const o = OPS[story.sel]; if (!storyOpen(story.sel)) return false; prof.op = o.id; prof.play = 'mission'; if (!o.camp) prof.plan.esc = null; changed(); return true; }
 function setupStory() {
   $('stL').onclick = () => storyMove(-1); $('stR').onclick = () => storyMove(1); $('stSug').onclick = () => { suggest('op', OPS[story.sel].id); storyPick(story.sel, true); };
-  $('stGo').onclick = () => { if (!storyChoose()) return; audioOn(); menuError(); if (net.role === 'client') return; if (net.role === 'solo') { netReset(); begin(playRoster()); } else setTab('play'); };
-  $('stPick').onclick = () => { if (storyChoose()) { sfx('unlock'); document.body.classList.add('planning'); setTab('play'); } };
+  $('stGo').onclick = () => { if (!storyChoose()) return; prof.setup = null; if (raidNow().heist) { setTab('play'); boardOpen(prof.op); return; } audioOn(); menuError(); if (net.role === 'client') return; if (net.role === 'solo') { netReset(); begin(playRoster()); } else setTab('play'); };
+  $('stPick').onclick = () => { if (storyChoose()) { prof.setup = null; if (raidNow().heist) { setTab('play'); boardOpen(prof.op); return; } sfx('unlock'); document.body.classList.add('planning'); setTab('play'); } };
   $('storyBtn').onclick = () => { audioOn(); sfx('page'); setTab('story'); };
   $('stRail').addEventListener('wheel', (e) => { e.preventDefault(); $('stRail').scrollLeft += e.deltaY + e.deltaX; }, { passive: false });
   addEventListener('keydown', (e) => { if (screenNow !== 'menu' || tab !== 'story' || e.target.tagName === 'INPUT') return; if (e.code === 'ArrowRight' || e.code === 'KeyD') storyMove(1); if (e.code === 'ArrowLeft' || e.code === 'KeyA') storyMove(-1); });

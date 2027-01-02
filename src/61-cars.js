@@ -16,6 +16,7 @@ function carMesh(k, col) {
 }
 // where they are parked: near where you come in, and along the roads. Same answer on every screen
 function carSpots() {
+  if (arena?.op?.plain) return arena.op.cars || [];
   const A = arena, out = [], reach = mainReach(), put = (k, x, z, yaw) => { for (let r = 0; r < 14; r += 1.5) for (let a = 0; a < 8; a++) { const px = x + Math.cos(a * 0.785) * r, pz = z + Math.sin(a * 0.785) * r; if (!openAt(px, pz, CARS[k].r + 0.35) || !openAt(px - Math.sin(yaw) * 1.6, pz - Math.cos(yaw) * 1.6, CARS[k].r) || !openAt(px + Math.sin(yaw) * 1.6, pz + Math.cos(yaw) * 1.6, CARS[k].r) || out.some((q) => Math.hypot(q[1] - px, q[2] - pz) < 6) || evs.some((e) => Math.hypot(e.x - px, e.z - pz) < 4) || !(reach[cell(px, pz)] < 65535)) continue; out.push([k, px, pz, yaw]); return; } };
   if (!A) { put('jeep', 5, 70, 0); put('bike', -12, 64, 1.2); put('truck', 44, 52, 1.57); put('jeep', -44, 44, 0.4); put('bike', 78, 20, 0); put('jeep', 60, -20, 3.1); return out; } const R = A.M.road, I = game.op?.ins || A.op.in; if (A.op.land === 'sea') { put('bike', 30, 30, 0); put('bike', -31, -28, 3.14); return out; }
   put('jeep', I.x + 5, I.z - 4 * Math.sign(I.z || 1), I.z > 0 ? 0 : Math.PI); if (R) { put('bike', -R.X, 0, 0); put('truck', R.X, R.zs.includes(1) ? R.Z - 8 : 0, 0); put('jeep', R.X, -R.Z * 0.5, Math.PI); put('bike', R.X * 0.3, R.zs.includes(-1) ? -R.Z : -10, 1.57); } const E = A.op.out; put('jeep', E.x - 6, E.z, 0); return out;

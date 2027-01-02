@@ -51,7 +51,7 @@ function tryOn(id) { const it = ITEMS[id], k = wearKey[it.k]; if (!k || !LK.buy)
 const ODDS = { std: [50, 28, 14, 6, 1.6, 0.4], gold: [22, 30, 26, 14, 6, 2] };
 const poolOf = (r) => Object.values(ITEMS).filter((q) => q.r === r && !q.pres);
 function rollItem(k) { let x = Math.random() * 100, r = 0; for (const [i, w] of ODDS[k].entries()) { if (x < w) { r = i; break; } x -= w; } const l = poolOf(r), fresh = l.filter((q) => !has(q.id)); return pick(fresh.length && Math.random() < 0.6 ? fresh : l).id; }
-function winCase(win) { const d = opDef(game.opId), k = win && (d?.boss || d?.heist || game.diff > 1 || Math.random() < 0.25) ? 'gold' : 'std'; prof.cases[k]++; saveProf(); return k; }
+function winCase(win) { const d = opDef(game.opId), k = win && (d?.boss || (d?.heist && !d.setup) || game.diff > 1 || Math.random() < 0.25) ? 'gold' : 'std'; prof.cases[k]++; saveProf(); return k; }
 function openCase(k) {
   if (LK.busy || !(prof.cases[k] > 0)) return; prof.cases[k]--; const id = rollItem(k); giveItem(id); saveProf(); reveal(k === 'gold' ? 'Golden case' : 'Supply case', id, () => rollItem(k), () => prof.cases[k] > 0 && openCase(k));
 }

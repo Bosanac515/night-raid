@@ -1,6 +1,8 @@
 // ===== Worlds. The camp is one; the arenas are small original maps for versus modes, built the first time they are played =====
 const campG = new THREE.Group(); for (const o of [...scene.children]) if (!_pre.has(o) && !o.userData.keep) campG.add(o); scene.add(campG); scene.add(plane);   // the plane also drops you into other places
-const campSolids = solids.slice(), CAMP_B = { ...BOUNDS }; let world = 'camp', arena = null; const arenaCache = {};
+const campSolids = solids.slice(), CAMP_B = { ...BOUNDS }; let world = 'camp', arena = null; const arenaCache = {}, arenaUse = [];
+// big maps are heavy to keep, so only the last few stay in memory
+function arenaTidy(id) { if (!id.startsWith('op:')) return; const i = arenaUse.indexOf(id); if (i >= 0) arenaUse.splice(i, 1); arenaUse.push(id); for (let k = 0; arenaUse.length > 3 && k < arenaUse.length - 1;) { const o = arenaUse[k]; if (o === world || o === id || !arenaCache[o]) { if (!arenaCache[o] && o !== id) arenaUse.splice(k, 1); else k++; continue; } const A = arenaCache[o]; scene.remove(A.g); A.g.traverse((m) => { m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); }); delete arenaCache[o]; arenaUse.splice(k, 1); } }
 const GOLD = '#ffc21a', PINK = '#ff7ad8', CREAM = '#fff3cf', SKYB = '#2fb4f5', MINT = '#5ee0b0', NAVY = '#2a2566';
 // small helper that draws and blocks at the same time
 function kit(seed) {
@@ -101,7 +103,7 @@ let mapPic = null, mapDirty = true;
 function setWorld(id) {
   if (world === id) return; const cur = world === 'camp' ? campG : arenaCache[world]?.g; if (cur) cur.visible = false; world = id; mapDirty = true; const away = id.startsWith('op:'); campAway(away);
   if (id === 'camp') { arena = null; campG.visible = true; solids.length = 0; solids.push(...campSolids); Object.assign(BOUNDS, CAMP_B); }
-  else { arena = arenaCache[id] ||= away ? buildOpWorld(id.slice(3)) : buildArena(id); arena.g.visible = true; solids.length = 0; solids.push(...arena.solids); const [w, d] = arena.half; Object.assign(BOUNDS, { x0: -w + 0.4, x1: w - 0.4, z0: -d + 0.4, z1: d - 0.4 }); }
+  else { arena = arenaCache[id] ||= away ? buildOpWorld(id.slice(3)) : buildArena(id); arenaTidy(id); arena.g.visible = true; solids.length = 0; solids.push(...arena.solids); const [w, d] = arena.half; Object.assign(BOUNDS, { x0: -w + 0.4, x1: w - 0.4, z0: -d + 0.4, z1: d - 0.4 }); }
   if (away) { GRASS.length = 0; GRASS.push(...arena.grass); }
   setSky(away ? arena.op.sky : null); buildNav(); renderer.shadowMap.needsUpdate = true; try { renderer.compile(scene, camera); } catch { /* warm up only */ }
 }

@@ -52,14 +52,14 @@ const nearExit = (p) => EXITS.find((e) => exitOpen(e) && Math.hypot(e.x - p.pos.
 function setFlag(k, v = 1) { if (game.fl[k] === v) return; cast({ t: 'flag', k, v }); }
 function onFlag(m) {
   huntFlag(m.k);
-  game.fl[m.k] = m.v; if (/^s\d/.test(m.k)) sideFlag(m); if (game.op) opFlag(m); const at = { ledger: DESK, radio: RADIO, dump: DUMP, gap: CRACK, trail: RAG }[m.k]; if (m.k === 'ledger') { ledgerM.visible = false; toast(game.esc ? 'Got the book' : 'The ledger says the Captain is locked up in the motor pool'); sfx('unlock'); } if (m.k === 'radio') { radioM.rotation.z = 0.35; radioM.position.y = 0.1; if (at) { sfx('crack', V(at.x, 1, at.z)); burst(V(at.x, 1.2, at.z), 18, 5, ['#ffe05a', '#fff', '#5a6cb0'], 0.09, 0.8); } }
+  game.fl[m.k] = m.v; lootFlag(m); heistFlag(m); if (/^s\d/.test(m.k)) sideFlag(m); if (game.op) opFlag(m); const at = { ledger: DESK, radio: RADIO, dump: DUMP, gap: CRACK, trail: RAG }[m.k]; if (m.k === 'ledger') { ledgerM.visible = false; toast(game.esc ? 'Got the book' : 'The ledger says the Captain is locked up in the motor pool'); sfx('unlock'); } if (m.k === 'radio') { radioM.rotation.z = 0.35; radioM.position.y = 0.1; if (at) { sfx('crack', V(at.x, 1, at.z)); burst(V(at.x, 1.2, at.z), 18, 5, ['#ffe05a', '#fff', '#5a6cb0'], 0.09, 0.8); } }
   if (m.k === 'dump') { dumpG.visible = false; for (const s of dumpSolid) s.dead = true; buildNav(); } if (m.k === 'gap') { wallPanel.visible = false; wallPanel.userData.solid.dead = true; for (let i = 0; i < 26; i++) bit(V(CRACK.x + rand(-2, 2), rand(0.3, 3), CRACK.z), V(rand(-5, 5), rand(2, 8), rand(-7, 7)), rand(0.2, 0.55), pick(['#a89ae0', '#8a7cc4']), 2.6); buildNav(); toast('There is a hole in the wall now'); } if (m.k === 'trail') toast('The jungle trail is open');
   if (m.k === 'need') { const o = mainOut(); if (o.id === 'plane') { flakG.userData.top.rotation.x = 0.35; flakG.userData.top.position.y = -0.3; plane.visible = true; plane.position.copy(plane.userData.home); } if (o.id === 'boat') chainM.visible = false; banner('WAY OUT READY', o.n, LIME); sfx('sync'); } mapV++;
 }
 function needDone(p) { if (flag('need')) return; setFlag('need'); award(p, 'WAY OUT READY', 200); if (p) feed(who(p), ' got the way out ready'); }
 // what a blast does to the map
 function blastMap(p, src, big) {
-  evBlast(p, src); sideBlast(p, src);
+  evBlast(p, src); sideBlast(p, src); lootBlast(p, src);
   if (game.op) return opBlast(p);
   const near = (o, r) => Math.hypot(o.x - p.x, o.z - p.z) < r * Math.max(0.8, big); if (!flag('gap') && near(CRACK, 5)) { setFlag('gap'); award(src, 'NEW DOOR', 150); if (mainOut().id === 'gap') needDone(src); } if (!flag('need') && ((mainOut().id === 'plane' && near(FLAK, 5)) || (mainOut().id === 'boat' && near({ x: CHAIN.x, z: CHAIN.z - 2 }, 4)))) needDone(src); if (!flag('radio') && near(RADIO, 3.4)) { setFlag('radio'); award(src, 'RADIO SILENCE', 150); }
   if (!flag('dump') && near(DUMP, 7)) { setFlag('dump'); award(src, 'FIRE SALE', 300); feed(src ? who(src) : 'Someone', ' blew up the fuel dump'); heat(1.2); const run = game.run; for (let i = 0; i < 5; i++) setTimeout(() => { if (!game.on || game.run !== run || game.phase !== 'play') return; const q = V(DUMP.x + rand(-4, 4), 1, DUMP.z + rand(-4, 4)); hostBoom(q, src?.id, 'dynamite'); }, 140 + i * 230); }

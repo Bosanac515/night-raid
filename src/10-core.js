@@ -1,5 +1,5 @@
 // ===== Core helpers =====
-const VERSION = 8;
+const VERSION = 9;
 const Q = new URLSearchParams(location.search);
 const LOW = Q.has('low');
 const IN_ARTIFACT = !!window.claude?.use || /claudeusercontent|claude\.ai/.test(location.hostname);
@@ -29,6 +29,9 @@ const RED = '#ff4a3d', ORANGE = '#ffb81c', LIME = '#7be03a', PAPER = '#fff3cf', 
 const SKINS = ['#e8b48a', '#c58a5c', '#8a5638', '#d9a078', '#f0c8a4', '#a86f48', '#6f432c', '#eebc94'];
 
 // ===== Pixel textures. Every surface picks one of 16 tiles; mid grey leaves the colour alone =====
+// every shape the builder makes, so the graphics memory of the ones no longer in the world can be handed back between missions. Anything still wanted uploads itself again
+const allGeo = new Set();
+function geoSweep() { const used = new Set(); scene.traverse((o) => o.geometry && used.add(o.geometry)); for (const r of allGeo) { const g = r.deref(); if (!g) allGeo.delete(r); else if (!used.has(g)) g.dispose(); } }
 const TX = { flat: 0, wood: 1, thatch: 2, dirt: 3, leaf: 4, metal: 5, cloth: 6, stone: 7, crate: 8, camo: 9, leather: 10, bark: 11, burlap: 12, skin: 13, stripe: 14, dots: 15 };
 const atlas = (() => {
   const S = 32, c = document.createElement('canvas'); c.width = c.height = S * 4; const g = c.getContext('2d'), rng = seeded(64);
@@ -71,7 +74,7 @@ class Build {
   // tapered box: bottom w0,d0 to top w1,d1
   wedge(x, y, z, w0, d0, w1, d1, h, color, o = {}) { const g = new THREE.BoxGeometry(1, h, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const up = p.getY(i) > 0; p.setX(i, p.getX(i) * (up ? w1 : w0)); p.setZ(i, p.getZ(i) * (up ? d1 : d0)); } return this.add(g, color, mat4(x, y, z, o), o); }
   geo(skin) {
-    const g = new THREE.BufferGeometry();
+    const g = new THREE.BufferGeometry(); allGeo.add(new WeakRef(g));
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('tx', new THREE.Float32BufferAttribute(this.x, 1));
     if (skin) { const n = this.b.length, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); for (let i = 0; i < n; i++) { si[i * 4] = this.b[i]; sw[i * 4] = 1; } g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); }
     return g;
