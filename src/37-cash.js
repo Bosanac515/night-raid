@@ -13,7 +13,7 @@ const ltPay = (id = game.opId, diff = game.diff) => (ERA_PAY[eraKey(eraOfOp(opDe
 const crewShare = (n) => 1 + 0.06 * (Math.max(1, n | 0) - 1), splitNote = (n) => (n > 1 ? `, split ${n} ways` : '');
 let cash = null;
 function cashClear() { if (cash) { scene.remove(cash.g); cash = null; } }
-function cashReset() {
+function cashReset() { if (game.op?.def.school) { cash = null; return; }
   cashClear(); if (game.vs || hunt || war || wave) return; const g = new THREE.Group(), rng = seeded((game.opId.length * 7919 + (opDef(game.opId)?.year || 1945) * 13 + game.opId.charCodeAt(1)) | 0), O = game.op, e = O ? O.exit : { x: TRUCK.x, z: TRUCK.z }, f = flow(e.x, e.z), at = [], [hw, hd] = arena ? arena.half : [90, 84], near = (x, z, r) => at.some((q) => Math.hypot(q.x - x, q.z - z) < r);
   // on desks, crates and shelves first, then on the floor beside walls
   const tops = solids.filter((s) => !s.dead && !s.car && !s.tree && s.y0 < 0.3 && s.y1 > 0.4 && s.y1 < 1.35 && s.x1 - s.x0 < 3.4 && s.z1 - s.z0 < 3.4 && s.x1 - s.x0 > 0.5 && s.z1 - s.z0 > 0.5 && !(mh?.sol === s)), reach = (x, z) => { const c = cell(x, z); return f[c] < 420 && !blocked[c]; };

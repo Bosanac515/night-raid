@@ -1,7 +1,7 @@
 // ===== Everything a player can change. One object, saved in the browser, kept through progress resets =====
 const CFG0 = {
   fov: 76, sens: 1, adsSens: 1, invY: 0, adsHold: 1, crouchHold: 0, sprintT: 0, shake: 1, bob: 1, wheelSwap: 1, toasts: 1, leanHold: 0, leanAim: 1, pLean: 1,
-  px: 'normal', perf: 'auto', lens: 0, shadows: 1, bright: 1, fps: 0, sky: 1, look: 'toon', dark: 1, shq: 1, soft: 0, ao: 0, bloom: 1, rays: 0, aa: 0, surf: 0, goal: 60,
+  px: 'normal', perf: 'auto', lens: 0, shadows: 1, bright: 1, fps: 0, sky: 1, look: 'toon', shq: 1, soft: 0, ao: 0, bloom: 1, rays: 0, aa: 0, surf: 0, goal: 60,
   vMaster: 0.8, vMusic: 0.7, vFx: 1, vVoice: 1, vFoe: 1, vNarr: 1, cap: 1, muteBlur: 1,
   hud: 1, crossC: '#ffffff', crossS: 1, dot: 1, hitm: 1, map: 1, compass: 1, feed: 1, foeC: '#ff4a3d', subs: 1, calm: 0,
   pSX: 1, pSY: 1, pAds: 0.7, pDzL: 0.14, pDzR: 0.12, pInv: 0, pCurve: 1, pAssist: 2, pRumble: 0.8, pSwap: 0, pGlyph: 'auto', pTrig: 0.25,

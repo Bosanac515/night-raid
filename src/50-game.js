@@ -41,7 +41,7 @@ const BIRDS = [[-4, -13], [3, -4], [14, 4], [-9, 12], [24, 18], [8, 27.5]];
 function addBird(i) { const m = new THREE.Mesh(birdGeo(), MAT.prop); m.castShadow = true; m.scale.setScalar(1.05); scene.add(m); birds.push({ k: 'b', id: i, m, pos: V(BIRDS[i][0], 0, BIRDS[i][1]), home: V(BIRDS[i][0], 0, BIRDS[i][1]), vel: V(), yaw: rand(TAU), t: rand(3), go: null, panic: 0, spin: 0, ph: 0, fly: null }); }
 
 function clearMission(to = 'camp') {
-  for (const e of guards) if (e.sm) scene.remove(e.sm); huntClear(); warClear(); lootClear(); cashClear(); waveClear(); document.body.classList.remove('wv'); heistClear(); pings.length = 0;
+  for (const e of guards) if (e.sm) scene.remove(e.sm); huntClear(); warClear(); lootClear(); cashClear(); waveClear(); schoolClear(); document.body.classList.remove('wv'); heistClear(); pings.length = 0;
   game.op = curOp = null; setWorld(to);
   for (const l of [guards, pows]) { for (const e of l) e.char.dispose(); l.length = 0; } for (const p of players.values()) p.char.dispose(); players.clear(); me = null; for (const d of dyns) scene.remove(d.m); dyns.length = 0; plantClear(); for (const b of birds) scene.remove(b.m); birds.length = 0; for (const d of drops) scene.remove(d.m); drops.length = 0; smokes.length = 0; classReset(); fires.length = 0; gases.length = 0; clues.length = 0; game.marks.clear(); game.vs = null; game.slowT = 0; if (snackM) snackM.visible = false; geoSweep();
   for (const f of fences) { f.alive = true; f.solid.dead = false; f.mesh.visible = true; } for (const d of doors) { d.open = false; d.solid.dead = false; d.mesh.visible = true; d.mesh.position.copy(d.home); d.mesh.rotation.set(0, 0, 0); d.v = null; } for (const s of sirens) { s.cut = false; s.l.material.opacity = 0; } for (const b of boxes) { b.body = null; b.n = 0; b.open = 0; }
@@ -89,7 +89,7 @@ function hostHandle(id, m) {
 function setWp(p, w) { if (p.wp === w) return; p.wp = w; }
 function act(p, m) {
   const i = m.i | 0;
-  missionAct(p, m); swimAct(p, m); if (m.a === 'flare') { p.stats.flare++; award(p, 'STUCK THE LANDING', 100); } if (m.a === 'emote') cast({ t: 'emote', i: p.id, e: PACT.includes(m.e) ? m.e : '' }, p.id);
+  missionAct(p, m); swimAct(p, m); schoolAct(p, m); if (m.a === 'flare') { p.stats.flare++; award(p, 'STUCK THE LANDING', 100); } if (m.a === 'emote') cast({ t: 'emote', i: p.id, e: PACT.includes(m.e) ? m.e : '' }, p.id);
   if (m.a === 'door' && !game.huts[i]) openHut(i, p, false, game.key || hasSkill(p, 'lock') || game.plan.tool === 'keys' || !!m.q);
   if (m.a === 'pickfail' && !game.vs && game.phase === 'play') noise(p.pos, hasSkill(p, 'lock') ? 3 : 7, 'odd', p);
   if (m.a === 'revive') { const o = players.get(m.i); if (o?.down) revive(o, p); }

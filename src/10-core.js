@@ -2,7 +2,7 @@
 // the loading screen: show how far along we are, then let the browser draw it
 const loadStep = (p, s) => { window.__load?.(p, s); return new Promise((r) => { let d = 0; const f = () => d++ || setTimeout(r); requestAnimationFrame(f); setTimeout(f, 60); }); };
 await loadStep(0.64, 'Mixing the paint');
-const VERSION = 11;
+const VERSION = 12;
 const Q = new URLSearchParams(location.search);
 const LOW = Q.has('low');
 const IN_ARTIFACT = !!window.claude?.use || /claudeusercontent|claude\.ai/.test(location.hostname);

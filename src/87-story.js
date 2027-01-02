@@ -2,7 +2,7 @@
 const storyDone = (id) => !!prof.ops?.[id] || (id === 'cabanatuan' && Object.keys(prof.best).length > 0);
 const storyOpen = (i) => OPS[i].qm ? finOpen(OPS[i]) : OPS[i].heist ? prof.all || (storyDone('makin') && topEra() >= OPS[i].era) : prof.all || i === 0 || !!OPS[i].camp || storyDone(OPS[i].id) || (OPS[i - 1].chap !== OPS[i].chap ? storyDone('makin') : storyDone(OPS[i - 1].id));
 const raidNow = () => OPS.find((o) => o.id === prof.op) || OPS[0];
-const opNow = () => (prof.play === 'boss' ? HUNTS.find((h) => h.id === prof.hunt && huntOpen(h)) || HUNTS[0] : prof.play === 'war' ? WARS.find((h) => h.id === prof.war && huntOpen(h)) || WARS[0] : prof.play === 'wave' ? WAVES.find((h) => h.id === prof.wave && huntOpen(h)) || WAVES[1] : (prof.setup && setupOf(prof.setup)?.heist === prof.op && setupOf(prof.setup)) || raidNow());
+const opNow = () => (prof.play === 'school' ? SCHOOL : prof.play === 'boss' ? HUNTS.find((h) => h.id === prof.hunt && huntOpen(h)) || HUNTS[0] : prof.play === 'war' ? WARS.find((h) => h.id === prof.war && huntOpen(h)) || WARS[0] : prof.play === 'wave' ? WAVES.find((h) => h.id === prof.wave && huntOpen(h)) || WAVES[1] : (prof.setup && setupOf(prof.setup)?.heist === prof.op && setupOf(prof.setup)) || raidNow());
 const opIs = () => !opNow().camp;   // false: the camp at Cabanatuan, with its own planning board
 const HDEC = {}, opEra = (o) => o.heist ? (HDEC[o.id] ||= [o.year, `${Math.floor(o.year / 10) * 10}s`, `${ERA_LAB[o.era] || 'Wartime'} guns`]) : ERA_NAMES.reduce((a, e) => (o.year >= e[0] ? e : a), ERA_NAMES[0]);
 const CAMP_JOBS = ['Steal the prison ledger', 'Open the prison huts', 'Free the Captain', 'Get everyone out'];

@@ -31,9 +31,11 @@ function swimAct(p, m) {
 }
 // ===== Seeing at night: goggles from 1989 on, a torch before that =====
 const nvYear = () => (game.op ? game.op.def.year : 1945), hasNv = () => nvYear() >= 1989, isNight = () => !game.vs && (!game.op || !game.op.def.sky || game.op.def.sky === 'night'); const nvU = { value: 0 };
-function nvKey() { if (!can() || game.vs || me.sw === 2) return; L.nv = L.nv ? 0 : 1; sfx(hasNv() ? 'mech' : 'tick', null, hasNv() ? 'in' : undefined); if (!L.nvT) { L.nvT = 1; toast(hasNv() ? 'Night vision on. Same button to take them off' : 'Torch on. Guards can see it too', 4); } }
+// night jobs say so once you can move, and say which button
+let nightSaid = -1; function nightTell() { if (!game.on || game.phase !== 'play' || !isNight() || rangeOn || me?.in || nightSaid === game.run || game.T < 3) return; nightSaid = game.run; if (L.nv) return; toast(`It is dark out here. Press ${keyLabel('KeyL')} for ${hasNv() ? 'night vision' : 'your torch. Guards can see it'}`, 7); }
+function nvKey() { if (!can() || game.vs || me.sw === 2) return; L.nv = L.nv ? 0 : 1; sfx(hasNv() ? 'mech' : 'tick', null, hasNv() ? 'in' : undefined); if (!L.nvT) { L.nvT = 1; toast(hasNv() ? 'Night vision on. Same button takes it off' : 'Torch on. Guards can see it too', 4); } }
 const torch = new THREE.SpotLight('#fff0c8', 0, 34, 0.42, 0.55, 1.1); torch.castShadow = false; scene.add(torch, torch.target);
-function nightStep(dt) {
+function nightStep(dt) { nightTell();
   const on = game.on && me && game.phase === 'play' && L.nv && !me.out && !me.rag && !game.vs, gog = on && hasNv(); nvU.value = damp(nvU.value, gog ? 1 : 0, 9, dt); me && (me.torch = on && !gog ? 1 : 0);
   const P = on && !gog ? me : null; let src = P, far = 1e9; if (!src) for (const p of players.values()) if (p.torch && p !== me && !p.down) { const d = camera.position.distanceTo(p.pos); if (d < far) { far = d; src = p; } }
   torch.intensity = damp(torch.intensity, src ? 95 : 0, 14, dt); if (src === me && me) { const d = fwd(); torch.position.copy(camera.position).add(_a.set(Math.cos(me.yaw) * 0.25, -0.2, -Math.sin(me.yaw) * 0.25)); torch.target.position.copy(torch.position).addScaledVector(d, 8); } else if (src) { torch.position.copy(src.char.pts[SL]).setY(src.pos.y + 1.05); torch.target.position.set(src.pos.x - Math.sin(src.yaw) * 8, src.pos.y + 1 + Math.tan(src.pitch || 0) * 8, src.pos.z - Math.cos(src.yaw) * 8); }

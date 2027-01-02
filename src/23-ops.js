@@ -152,7 +152,7 @@ function opBegin(id) {   // every screen: the world is already switched
   buildNav();
 }
 function opPeople() {   // guards and whoever needs getting out
-  if (game.op.def.boss) { huntBegin(game.op.def); return; } if (game.op.def.war) { warBegin(game.op.def); return; } if (game.op.def.wave) { waveBegin(game.op.def); return; }
+  if (game.op.def.school) schoolBegin(game.op.def); if (game.op.def.boss) { huntBegin(game.op.def); return; } if (game.op.def.war) { warBegin(game.op.def); return; } if (game.op.def.wave) { waveBegin(game.op.def); return; }
   for (const g of arena.M.guards) { if ((g.x2 && g.x2 > D().extra) || (g.skip && game.hs?.d[g.skip])) continue; addGuard({ ...g }); }
   // harder nights bring company
   const posts = arena.M.guards.filter((g) => g.k === 'patrol' && !g.boss && g.opI === undefined); for (let i = 0; i < Math.min(D().extra, posts.length * 2); i++) { const q = posts[i % posts.length]; addGuard({ ...q, type: i > 2 ? 'vet' : 'grunt', pts: [...q.pts].reverse() }); }

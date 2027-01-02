@@ -1,0 +1,48 @@
+// ===== Basic training: one long yard, a lesson in each part. Alone or with friends. A gate opens when everybody has done the lesson =====
+const SCHOOL = { id: 'school', school: 1, plain: 1, dr: 'office', year: 2011, era: 2011, n: 'Basic Training', place: 'The yard behind the Hideout', ll: [51.5, -0.1], land: 'farm', sky: 'day', half: [20, 62], halfS: [20, 62], half0: [20, 62], brief: 'Pym wants to know you can walk, shoot and swim before he sends you anywhere expensive.', in: { n: 'The gate', kind: 'walk', x: 0, z: 54, yaw: 0 }, out: { n: 'the truck', veh: 'truck', x: 4, z: -54, d: 'Somebody is waiting to drive you home.', dir: -1 }, cars: [['jeep', -4, -37, 0]], build(M0) {
+  const M = heistMaker(M0, this), K = M.K, W = '#c8a070'; for (const x of [-10, 10]) M.run(x, -60, x, 58, [], 3, W); M.run(-10, 58, 10, 58, [], 3, W); M.run(-10, -60, 10, -60, [], 3, W); M.paint(-10, -60, 10, 58, ['#d8b070', TX.dirt]);
+  for (const z of SGATE) M.run(-10, z, 10, z, [[0, 3.4]], 3, W); const bar = (z, y, c) => { for (const x of [-8.5, 8.5]) K.B.t(TX.wood).box(x, 1.5, z, 0.3, 3, 0.3, '#6a4630'); K.B.t(TX.stripe).box(0, (y + 2.9) / 2, z, 19.6, 2.9 - y, 0.3, c); K.sol(-9.9, y, z - 0.15, 9.9, 3, z + 0.15, { noClimb: true, nav: false }); };
+  bar(43, 1.16, '#ffc21a'); K.B.t(TX.crate).box(0, 0.6, 34, 19.6, 1.2, 1, '#a8703c'); K.sol(-9.9, 0, 33.5, 9.9, 1.2, 34.5, { nav: false });
+  for (const x of [-4.6, 0, 4.6]) { K.B.t(TX.stone).box(x, 1.5, 25, 1.2, 3, 0.5, '#8a90a8'); K.sol(x - 0.6, 0, 24.75, x + 0.6, 3, 25.25, { noClimb: true }); } M.bags(-7.6, 25, 3); M.bags(7.6, 25, 3); M.crates(-7, 1, 2);
+  M.water(-9.8, -24.6, 9.8, -14.4); K.B.t(TX.bark).cyl(0, 0.9, -19.5, 0.62, 0.62, 19.4, '#7a5030', { rz: Math.PI / 2, seg: 9 }); K.sol(-9.8, 0.42, -20.1, 9.8, 2.6, -18.9, { noClimb: true, nav: false }); for (let x = -9; x < 10; x += 1.5) K.B.t(TX.wood).box(x, 2, -19.5, 0.16, 1.6, 0.16, '#6a4630');
+  M.desk(5, -6.4); M.lamp(-7, 50); M.lamp(7, -30); M.grass.push({ x0: -9.6, z0: -1, x1: -4.5, z1: 5 }); K.B.t(TX.leaf); for (let i = 0; i < 130; i++) K.B.box(-9.4 + M.rng() * 4.8, 0.5, -0.8 + M.rng() * 5.6, 0.07, 1, 0.07, i % 2 ? '#5fc04a' : '#3f9a3a', { rz: (M.rng() - 0.5) * 0.3 }); K.B.t(TX.metal).cyl(0, 2, -30.5, 0.06, 0.08, 4, '#c4cede', { seg: 6 }).t(TX.cloth).box(0.7, 3.6, -30.5, 1.4, 0.8, 0.05, '#ff4f3f');
+  const a = M.use(0, -3.1, 'Pick the lock on the cupboard', 'LOCK', { job: 'pick', prop: 'intel' }); M.use(5, -7, 'Take the cash off the desk', 'CASH', { job: 'now', T: 0.4, after: a, prop: null }); M.post(0, 2, 0, { acts: ['lookup', 'lean', 'scratch'] });
+} };
+const SGATE = [47, 38, 30, 11, -2, -12, -27, -35];   // where the gates are
+const kb2 = (a) => keyLabel(a).replace(/^Hold /, ''), padA = (k, p) => (inp.pad ? p : k);
+// each lesson: which gate it holds shut, what to say, and how we know it is done. S is your own scratch pad for the lesson
+const LESSONS = [
+  [0, 'Walk', () => padA(`${kb2('KeyW')} ${kb2('KeyA')} ${kb2('KeyS')} ${kb2('KeyD')} to walk, the mouse to look. Go up to the gate`, 'Left stick to walk, right stick to look. Go up to the gate'), () => me.pos.z < 50],
+  [1, 'Run and slide', () => `Hold ${kb2('ShiftLeft')} to run, then press ${kb2('KeyC')} to slide under the bar`, (S) => { if (me.slide) S.a = 1; return S.a && me.pos.z < 42.4; }],
+  [2, 'Climb', () => `Walk at the crates and press ${kb2('Space')} to climb over`, () => me.pos.z < 33],
+  [3, 'Lean', () => padA(`Stand behind a pillar. Hold ${kb2('Mouse2')} to aim, then ${kb2('KeyQ')} or ${kb2('KeyE')} to lean out`, `Stand behind a pillar. Hold ${glyph(6)} to aim, then click a stick to lean out`), (S, dt) => { if (Math.abs(me.ln || 0) > 0.8) S.t = (S.t || 0) + dt; return S.t > 0.5; }],
+  [3, 'Shoot', () => `Knock down three targets with ${kb2('Mouse0')}. Heads count double`, () => schT.filter((t) => t.hp <= 0).length >= 3],
+  [3, 'Reload', () => `${inp.pad ? glyph(padBtnOf('use')?.[0] ?? 2) : kb2('KeyR')} to reload. Do it before you need it`, (S) => { if (!S.i) { S.i = 1; const A = L.am[me.wp] || L.am.pri; A[0] = Math.min(A[0], 3); A[1] = Math.max(A[1], 60); } if (L.reT > 0) S.r = 1; return S.r && L.reT <= 0; }],
+  [3, 'Armor', () => `${inp.pad ? 'Press ' + kb2('Digit4') : kb2('Digit4')} to strap a plate on. Blue bar, good bar`, (S) => { if (!S.i) { S.i = 1; L.plates = Math.max(L.plates, 2); me.pl = Math.min(me.pl, 40); } if (L.plT > 0) S.p = 1; return S.p && L.plT <= 0; }],
+  [4, 'Takedown', () => `${kb2('KeyC')} to crouch, get right behind him, then ${kb2('KeyV')}. He is a volunteer`, () => guards.some((g) => g.ko)],
+  [4, 'Hide him', () => `Hold on to him with ${inp.pad ? 'a long press of ' + glyph(padBtnOf('KeyE')?.[0] ?? 2) : kb2('KeyE')} and drag him into the tall grass`, () => guards.some((g) => g.ko && inGrass(g.pos.x, g.pos.z))],
+  [5, 'Pick a lock', () => `${kb2('KeyF')} at the cupboard, then ${kb2('KeyF')} again each time the pin is in the gap`, () => opDone(0)],
+  [5, 'Get paid', () => `${kb2('KeyF')} to take the cash off the desk. Real jobs have it lying about everywhere`, () => opDone(1)],
+  [6, 'Swim', () => `Into the water, then ${kb2('KeyC')} to dive under the log`, (S) => { if (me.sw === 2) S.d = 1; return S.d && me.pos.z < -20.4; }],
+  [7, 'Point at things', () => `Look at the red flag and press ${kb2('KeyZ')}. Friends and teammates see what you mean`, (S) => { const n = pings.length; if (S.n !== undefined && n > S.n) S.p = 1; S.n = n; return S.p; }],
+  [8, 'Drive', () => `${kb2('KeyF')} to get in the jeep, then drive to the truck`, () => me.car || me.pos.z < -48],
+  [8, 'Go home', () => `${kb2('KeyF')} at the truck. That is everything. Mind how you go`, () => false],
+];
+let sch = null, schT = [];
+function schoolClear() { if (!sch) return; scene.remove(sch.g); for (const s of sch.sol) { const i = solids.indexOf(s); if (i >= 0) solids.splice(i, 1); } if (rangeG && sch.rg === rangeG) { scene.remove(rangeG); rangeG = null; rangeT = []; } sch = null; schT = []; bucketN = -1; $('coach').hidden = true; document.body.classList.remove('insch'); }
+function schoolBegin(op) {
+  schoolClear(); if (!op?.school) return; document.body.classList.add('insch'); const g = new THREE.Group(); scene.add(g); sch = { g, sol: [], gates: [], i: 0, S: {}, done: {}, rg: null, t: 0 }; SGATE.forEach((z, i) => { const m = mkM((b) => { b.t(TX.wood).box(0, 1.35, 0, 3.4, 2.7, 0.22, '#d8483a').t(TX.stripe).box(0, 1.4, 0.13, 3.2, 0.5, 0.04, '#ffc21a').box(0, 1.4, -0.13, 3.2, 0.5, 0.04, '#ffc21a'); }); m.position.set(0, 0, z); g.add(m); const s = { x0: -1.7, x1: 1.7, y0: 0, y1: 3, z0: z - 0.18, z1: z + 0.18, nav: true, see: true, shot: true, noClimb: true, dead: false }; solids.push(s); sch.sol.push(s); sch.gates.push({ m, s, y: 0 }); });
+  if (rangeG) scene.remove(rangeG); rangeG = new THREE.Group(); scene.add(rangeG); sch.rg = rangeG; rangeT = []; for (const [x, z] of [[-7, 17], [-3.4, 14], [0, 18], [3.4, 14], [7, 17]]) rangeTarget(x, z); schT = rangeT; bucketN = -1; buildNav();
+}
+// every screen, every step
+function schoolStep(dt) {
+  if (!sch || !me || game.phase !== 'play') return; for (const q of sch.gates) if (q.open && q.y > -3) { q.y -= dt * 4; q.m.position.y = q.y; } for (const t of schT) { t.a = damp(t.a, t.hp <= 0 ? -Math.PI / 2 : 0, 10, dt); t.g.rotation.x = t.a; } me.hp = Math.max(me.hp, 35); if (isHost()) for (const g of guards) if (!g.ko && g.state !== 'held') { g.senseT = 1e9; if (g.state !== 'routine') setState(g, 'routine'); g.aware = 0; }
+  const n = LESSONS[sch.i]; if (!n) return; let ok = false; try { ok = n[3](sch.S, dt); } catch { /* try again next step */ } if (ok && !me.in) { sfx('unlock'); toHost({ t: 'act', a: 'sch', i: sch.i }); sch.i++; sch.S = {}; sch.flash = 0.8; award2(n[1]); }
+  const gate = n[0], wait = sch.i && LESSONS[sch.i - 1][0] < (LESSONS[sch.i]?.[0] ?? 99) && !sch.gates[LESSONS[sch.i - 1][0]]?.open && LESSONS[sch.i - 1][0] < SGATE.length; const c = $('coach'), q = LESSONS[sch.i], s = q ? (wait ? 'Well done. Waiting for everybody else' : q[2]()) : '', k = sch.i + s; c.hidden = !q || !!wheel.on; if (sch.k !== k) { sch.k = k; c.replaceChildren(el('small', '', `Lesson ${Math.min(sch.i + 1, LESSONS.length)} of ${LESSONS.length}`), el('b', '', q?.[1] || ''), el('span', '', s)); } sch.flash = Math.max(0, (sch.flash || 0) - dt); c.classList.toggle('ok', sch.flash > 0);
+}
+const award2 = (n) => feedLine([[n, LIME], ' done']);
+// host: a gate opens once every human has done every lesson in front of it
+function schoolAct(p, m) { if (!sch || m.a !== 'sch') return; const i = m.i | 0; if (!LESSONS[i]) return; (sch.done[p.id] ||= new Set()).add(i); const hs = humans().filter((q) => !q.out); SGATE.forEach((_, g) => { if (game.fl['sg' + g]) return; const need = LESSONS.map((l, k) => [l[0], k]).filter((l) => l[0] === g).map((l) => l[1]); if (need.length && hs.every((q) => need.every((k) => sch.done[q.id]?.has(k)))) setFlag('sg' + g, 1); }); }
+function schoolFlag(m) { const g = /^sg(\d)$/.exec(m.k); if (!sch || !g) return; const q = sch.gates[+g[1]]; if (!q) return; q.open = 1; q.s.dead = true; bucketN = -1; sfx('mech', V(0, 1, SGATE[+g[1]]), 'bolt'); sfx('sync'); buildNav(); mapV++; }
+function schoolWin(M, won) { prof.play = 'mission'; if (!M.win) return 0; if (prof.school) { won.push(['Still got it', 'Training pays once', 0]); return 0; } prof.school = 1; prof.cases.gold = (prof.cases.gold || 0) + 1; const c = gain(12000); won.push(['Basic training', `${money(c)}. Pym is almost impressed`, 0]); return c; }
+function schoolStart() { if (net.role === 'client') return; prof.play = 'school'; prof.setup = null; prof.mod = null; changed(); audioOn(); if (net.role === 'host') { onLobby(); $('start').click(); } else { netReset(); begin(playRoster()); } }

@@ -33,7 +33,7 @@ const HUNTS = [
     } },
 ];
 for (const h of HUNTS) { Object.assign(h, { halfS: h.half, half0: h.half, in: { n: 'Truck', kind: 'ride', veh: 'truck', x: 0, z: h.half[1] - 6 }, out: { n: 'the truck', veh: 'truck', x: 0, z: h.half[1] - 5, d: '', dir: 1 } }); }
-const opDef = (id) => OPS.find((o) => o.id === id) || HUNTS.find((o) => o.id === id) || WARS.find((o) => o.id === id) || WAVES.find((o) => o.id === id) || SETUPS.find((o) => o.id === id);
+const opDef = (id) => OPS.find((o) => o.id === id) || HUNTS.find((o) => o.id === id) || WARS.find((o) => o.id === id) || WAVES.find((o) => o.id === id) || SETUPS.find((o) => o.id === id) || (id === 'school' ? SCHOOL : undefined);
 const huntOpen = (h) => prof.all || topEra() >= h.era;
 
 // ---- the machines. Forward is -z. Groups that move on their own are kept by name

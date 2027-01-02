@@ -1,5 +1,5 @@
 // ===== Looks and lighting extras. Each one can be switched off, and all of them switch themselves off on a struggling computer =====
-const LOOKS = { toon: ['Cartoon', 'Ink outlines and bright colors'], real: ['Realistic', 'No outlines, soft light, bumpy surfaces that shine'], film: ['Movie', 'Warm lights, cold shadows, a little grain'], comic: ['Comic book', 'Thick ink and printed dots'], body: ['Bodycam', 'Washed out, grainy, wide lens'], noir: ['Black and white', 'An old film. Very serious'] };
+const LOOKS = { toon: ['Cartoon', 'Ink outlines and bright colors'], real: ['Realistic', 'Soft light, shiny surfaces, no outlines'], body: ['Bodycam', 'Washed out and grainy'] }, LOOK_N = { toon: 0, real: 1, body: 4 };
 const GFX = { low: { px: 'chunky', shadows: 1, shq: 0, soft: 0, ao: 0, bloom: 0, rays: 0, aa: 0, surf: 0 }, med: { px: 'normal', shadows: 1, shq: 1, soft: 0, ao: 0, bloom: 1, rays: 0, aa: 0, surf: 0 }, high: { px: 'sharp', shadows: 1, shq: 1, soft: 1, ao: 1, bloom: 1, rays: 1, aa: 1, surf: 1 }, ultra: { px: 'full', shadows: 1, shq: 2, soft: 1, ao: 2, bloom: 1, rays: 1, aa: 1, surf: 1 } };
 const GFX_N = { low: 'Low', med: 'Medium', high: 'High', ultra: 'Ultra' };
 const gfxNow = () => Object.keys(GFX).find((k) => Object.entries(GFX[k]).every(([a, v]) => cfg[a] === v)) || '';
@@ -26,7 +26,7 @@ const gfxOn = (k) => !!cfg[k] && !LOW && (k === 'bloom' ? qual < 2 : qual < 1);
 function gfxSize(W, H) { const h = (n) => Math.max(2, Math.ceil(n)); gfx.a.setSize(h(W / 2), h(H / 2)); const s = Math.max(2, Math.round(H / 200)); for (const t of gfx.b) t.setSize(h(W / s), h(H / s)); gfx.r.setSize(h(W / 3), h(H / 3)); gfx.ao.uniforms.px.value.set(2 / W, 2 / H); gfx.bright.uniforms.px.value.set(s / 4 / W, s / 4 / H); }
 // pick the shader for the chosen look. Only rebuilt when something changed
 function gfxDefs() {
-  const ao = gfxOn('ao') ? cfg.ao : 0, D = { LOOK: Math.max(0, Object.keys(LOOKS).indexOf(cfg.look)), AO: ao ? 1 : 0, BLOOM: gfxOn('bloom') ? 1 : 0, RAYS: gfxOn('rays') ? 1 : 0, AA: cfg.aa && qual < 2 ? 1 : 0 }, k = JSON.stringify(D) + ao; realU.value = damp(realU.value, gfxOn('surf') ? 1 : 0, 1e3, 1); if (k === gfx.key) return; gfx.key = k; post.mat.defines = D; post.mat.needsUpdate = true; if (ao) { gfx.ao.defines.TAPS = ao > 1 ? 16 : 8; gfx.ao.needsUpdate = true; } gfx.D = D;
+  const ao = gfxOn('ao') ? cfg.ao : 0, D = { LOOK: LOOK_N[cfg.look] || 0, AO: ao ? 1 : 0, BLOOM: gfxOn('bloom') ? 1 : 0, RAYS: gfxOn('rays') ? 1 : 0, AA: cfg.aa && qual < 2 ? 1 : 0 }, k = JSON.stringify(D) + ao; realU.value = damp(realU.value, gfxOn('surf') ? 1 : 0, 1e3, 1); if (k === gfx.key) return; gfx.key = k; post.mat.defines = D; post.mat.needsUpdate = true; if (ao) { gfx.ao.defines.TAPS = ao > 1 ? 16 : 8; gfx.ao.needsUpdate = true; } gfx.D = D;
 }
 const _sn = new THREE.Vector3();
 function gfxPasses() {
@@ -62,6 +62,6 @@ async function pcTest(say) {
   finally { Object.assign(cfg, keep); perfMode = auto; qual = q0; camera.position.copy(cam[0]); camera.quaternion.copy(cam[1]); camera.fov = cam[2]; camera.updateProjectionMatrix(); gfxApply(); pf.busy = 0; }
   const g = goalFps(), ok = out.filter((o) => o[1] >= g * 1.1); pf.test = { out, best: (ok[ok.length - 1] || out[0])[0], g }; store.set('pctest', pf.test); return pf.test;
 }
-let hemiL = null; const litK = () => (cfg.look === 'real' ? [0.66, 1.42] : cfg.look === 'film' ? [0.62, 1.4] : cfg.look === 'noir' ? [0.6, 1.5] : null);
+let hemiL = null; const litK = () => (cfg.look === 'real' ? [0.66, 1.42] : null);
 function gfxApply() { pixelMode = cfg.px; gfxShadows(); setQual(perfMode === 'fast' ? 2 : qual); moon.castShadow = !!cfg.shadows; renderer.shadowMap.needsUpdate = true; }
 function gfxPreset(k) { Object.assign(cfg, GFX[k]); saveCfg(); gfxApply(); }
