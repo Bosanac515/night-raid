@@ -164,7 +164,6 @@ const prof = Object.assign({ inv: {}, cases: { std: 1, gold: 0 }, look: {}, pres
 prof.loads = LOAD0.map((d, i) => cleanLoad({ ...d, ...(prof.loads?.[i] || {}) })); prof.mates = MATES.map((_, i) => ({ role: ROLES[prof.mates?.[i]?.role] ? prof.mates[i].role : 'assault', lean: LEANS[prof.mates?.[i]?.lean] ? prof.mates[i].lean : 'stick' }));
 const saveProf = () => store.set('profile', prof);
 const MAXLV = 55, needXp = (l) => Math.min(1400 + l * 260, 6000), xpAt = (l) => { let s = 0; for (let i = 1; i < l; i++) s += needXp(i); return s; }, levelOf = (xp) => { let l = 1; while (l < MAXLV && xp >= xpAt(l + 1)) l++; return l; }, level = () => levelOf(prof.xp), lvFill = () => { const l = level(); return l >= MAXLV ? 1 : clamp((prof.xp - xpAt(l)) / needXp(l)); };
-const earn = (xp) => { const c = Math.round(xp * 0.45 * (1 + (prof.pres | 0) * 0.1) / 10) * 10; prof.cash += c; return c; };
 const popCount = (n) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
 const points = () => (prof.all ? 99 : level() + 1) + (prof.pres | 0) * 3 - skCost(prof.sk);
 const has = (id) => (prof.inv?.[id] || 0) > 0;
@@ -174,7 +173,7 @@ const gearOf = (k, id) => (k === 'mel' ? WEAPONS[id] : k === 'leth' ? LETHAL[id]
 const TWO_LV = 20, twoOpen = () => prof.all || level() >= TWO_LV || !!prof.pres;   // a second big gun instead of a sidearm
 // a part is yours for one gun once you have paid for it
 const owns = (w, s, id) => { const q = PARTS[s][id]; if (q.wrap) return has('w:' + id); return prof.all || (!q.$ && !q.chal) || !!prof.own[`${w}|${s}|${id}`] || (!!q.chal && !!prof.chal[q.chal]); };
-const usable = (g, slot) => { const o = cleanGun(g, slot); if (!open(WEAPONS[o.w]) || (slot === 'sec' && WEAPONS[o.w].slot === 'pri' && !twoOpen())) return cleanGun(null, slot); for (const [s] of SLOTS) if (!owns(o.w, s, o.p[s])) o.p[s] = defParts()[s]; return o; };
+const usable = (g, slot) => { const o = cleanGun(g, slot); if (!open(WEAPONS[o.w]) || !bought(o.w) || (slot === 'sec' && WEAPONS[o.w].slot === 'pri' && !twoOpen())) return cleanGun(null, slot); for (const [s] of SLOTS) if (!owns(o.w, s, o.p[s])) o.p[s] = defParts()[s]; return o; };
 const fixLoads = () => { for (const l of prof.loads) { l.pri = usable(l.pri, 'pri'); l.sec = usable(l.sec, 'sec'); if (!open(WEAPONS[l.mel]) || !paid('mel', l.mel)) l.mel = 'pan'; if (!paid('leth', l.leth)) l.leth = 'dynamite'; if (!paid('tact', l.tact)) l.tact = 'can'; } };
 // everything a level hands you, for the career track and the level up screen
 const rewards = (l) => [...Object.entries(WEAPONS).filter(([, w]) => w.lvl === l && l > 1 && !w.op).map(([id, w]) => ({ k: 'gun', id, n: w.name })), ...INSERT.filter((q) => q.lvl === l).map((q) => ({ k: 'in', n: q.n + ' entrance' })), ...EXITS.filter((q) => q.lvl === l).map((q) => ({ k: 'out', n: q.n + ' exit' })), ...Object.values(TOOLS).filter((q) => q.lvl === l).map((q) => ({ k: 'tool', n: q.n })), ...ESC.filter((q) => q.lvl === l).map((q) => ({ k: 'esc', n: `Escalation: ${q.n}` })), ...(l === TWO_LV ? [{ k: 'two', n: 'Second main weapon slot' }] : [])];
@@ -187,4 +186,4 @@ if (prof.ver !== 2) { prof.ver = 2; for (const l of prof.loads) for (const k of 
 if (typeof prof.sk !== 'object' || !prof.sk) prof.sk = {}; prof.sk = cleanSk(prof.sk); if (!CLASSES[prof.cls]) prof.cls = 'assault'; prof.look = cleanLook(prof.look); prof.look.pres = prof.pres | 0;
 // one of a kind guns stay out of versus: you get the ordinary version there
 const plainLoad = (l) => { for (const s of ['pri', 'sec']) { const W = WEAPONS[l[s].w]; if (W.op) l[s] = { w: W.base, p: defParts() }; } return l; };
-fixLoads(); prof.plan = cleanPlan(prof.plan);
+prof.plan = cleanPlan(prof.plan);

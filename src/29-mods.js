@@ -42,8 +42,8 @@ function modHost(dt) {
 }
 // after a win: note the stage, pay out
 function modWin(M, won) {
-  const m = game.mod; if (!m || !M.win) return 0; const o = M.op; if (m.k === 'con') { prof.cons = (prof.cons || 0) + 1; won.push(['Contract complete', money(m.pay), 0]); if (prof.cons % 5 === 0) { prof.cases.gold++; won.push(['Five contracts', 'Golden case', 0]); } prof.mod = { op: prof.op, k: 'con', seed: (Math.random() * 9e5) | 0 }; return m.pay; }
-  const E = ((prof.escO ||= {})[o] ||= {}), was = E[m.id] || 0, first = m.st + 1 > was; if (first) E[m.id] = m.st + 1; won.push([`${m.n}, stage ${m.st + 1}`, m.st < 2 ? 'Next stage open' : 'All three stages done', 0]); if (first && m.st === 2 && !game.best) { prof.cases.gold++; won.push(['Escalation finished', 'Golden case', 0]); } if (m.st < 2) prof.mod = { op: o, k: 'esc', id: m.id, st: m.st + 1 }; return first ? m.pay : Math.round(m.pay * 0.3);
+  const m = game.mod; if (!m || !M.win) return 0; const o = M.op; if (m.k === 'con') { prof.cons = (prof.cons || 0) + 1; gain(0); if (prof.cons % 5 === 0) { prof.cases.gold++; won.push(['Five contracts', 'Golden case', 0]); } prof.mod = { op: prof.op, k: 'con', seed: (Math.random() * 9e5) | 0 }; return 0; }
+  const E = ((prof.escO ||= {})[o] ||= {}), was = E[m.id] || 0, first = m.st + 1 > was; if (first) E[m.id] = m.st + 1; won.push([`${m.n}, stage ${m.st + 1}`, m.st < 2 ? 'Next stage open' : 'All three stages done', 0]); if (first && m.st === 2 && !game.best) { prof.cases.gold++; won.push(['Escalation finished', 'Golden case', 0]); } if (m.st < 2) prof.mod = { op: o, k: 'esc', id: m.id, st: m.st + 1 }; return first ? gain(m.pay * 9 * payEra()) : 0;
 }
 // ---- the cards on the planning board
 function modCards(o, W, again) {
@@ -52,7 +52,7 @@ function modCards(o, W, again) {
 }
 function conCards(o, W, again) {
   const cur = W ? net.dn?.[5] : modPick(), day = (Date.now() / 864e5) | 0, base = prof.conR || 0, out = []; out.push(btn(!cur ? 'on' : '', () => { if (W) return sfx('dry'); prof.mod = null; again(); }, icon('pows'), el('b', '', 'The mission'), el('span', '', 'No contract')));
-  const list = [0, 1, 2].map((i) => (day * 31 + base * 3 + i) & 0xffffff); if (cur?.k === 'con' && !list.includes(cur.seed)) list[0] = cur.seed; for (const seed of list) { const c = makeContract(o, seed), on = cur?.k === 'con' && cur.seed === seed, b = el('div', 'esc' + (on ? ' on' : '')); b.append(el('b', '', `${c.n.replace('Contract: ', '')} ${'◆'.repeat(c.hard)}`), el('span', '', `${c.goals.slice(1).map(([k, n]) => GOAL_T[k](n, c)).join('. ')}. ${c.t}`)); const r = el('div', 'stg'); r.append(btn(on ? 'on' : '', () => { if (W) return sfx('dry'); prof.mod = { op: o.id, k: 'con', seed }; prof.plan.esc = null; again(); }, el('b', '', on ? 'Chosen' : `Take it · ${money(c.pay)}`))); b.append(r); out.push(b); }
+  const list = [0, 1, 2].map((i) => (day * 31 + base * 3 + i) & 0xffffff); if (cur?.k === 'con' && !list.includes(cur.seed)) list[0] = cur.seed; for (const seed of list) { const c = makeContract(o, seed), on = cur?.k === 'con' && cur.seed === seed, b = el('div', 'esc' + (on ? ' on' : '')); b.append(el('b', '', `${c.n.replace('Contract: ', '')} ${'◆'.repeat(c.hard)}`), el('span', '', `${c.goals.slice(1).map(([k, n]) => GOAL_T[k](n, c)).join('. ')}. ${c.t}`)); const r = el('div', 'stg'); r.append(btn(on ? 'on' : '', () => { if (W) return sfx('dry'); prof.mod = { op: o.id, k: 'con', seed }; prof.plan.esc = null; again(); }, el('b', '', on ? 'Chosen' : `Take it · ${money(nice(BASE_PAY.con * ERA_PAY[eraKey(eraOfOp(o))] * DIFF_PAY[prof.diff] * (0.7 + c.hard * 0.3) * tired(o.id)))}`))); b.append(r); out.push(b); }
   out.push(btn('', () => { if (W) return sfx('dry'); prof.conR = base + 1; again(); }, icon('spot'), el('b', '', 'Deal three more'), el('span', '', `${prof.cons || 0} contracts done. Every fifth pays a golden case`))); return out;
 }
 // the briefing camera for a run with a twist: whatever the normal one shows first

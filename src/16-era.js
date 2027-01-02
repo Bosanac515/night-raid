@@ -10,7 +10,7 @@ for (const W of Object.values(WEAPONS)) { const k = ERA_Y.indexOf(W.era); if (k 
 {
   const list = Object.entries(WEAPONS).filter(([, w]) => !w.op), span = { 1945: [2, 14], 1968: [15, 27], 1989: [28, 40], 2011: [41, 54] };
   for (const y of ERA_Y) { const l = list.filter(([, w]) => w.era === y && w.lvl > 1).sort((a, b) => a[1].lvl - b[1].lvl), [a, b] = span[y]; l.forEach(([, w], i) => (w.lvl = Math.round(a + ((b - a) * i) / Math.max(1, l.length - 1)))); }
-  fixLoads();
+
 }
 const eraOk = (w, y) => (WEAPONS[w].era || 1945) <= y;
 // your own pick for a year: what you carry if it existed, otherwise the best thing of the same kind you have opened
